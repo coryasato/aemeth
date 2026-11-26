@@ -1,45 +1,49 @@
 # Versions
 
-Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. M1 changed no version. The tooling rows, Foldkit and its Vite plugin were also installed and run in M0 Part A. Use the latest release that satisfies every constraint here, pin exact versions, and update this file when anything changes.
+Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. Upgraded in the first weekly pass on 2026-11-26, when Effect UI replaced Foldkit ([decision 0011](decisions/0011-effect-ui.md)). Use the latest release that satisfies every constraint here, pin exact versions (Effect UI to a commit), and update this file when anything changes. `bun run deps` lists what has moved; the weekly pass is [decision 0012](decisions/0012-keeping-dependencies-current.md).
 
 ## Verified
 
 | Package | Version | Notes |
 |---|---|---|
-| `effect` | 4.1.5 | Stable since 4.0.0 on 2026-10-01 |
+| `effect` | 4.1.6 | Stable since 4.0.0 on 2026-10-01 |
 | `alchemy` | 2.0.0-beta.87 | Beta, breaking changes expected. Peer: `effect ^4.1.4` |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.87 | Alchemy's Cloudflare provider, a separate package. Peers: `alchemy` at the same version, `effect ^4.1.4`, `@effect/platform-bun`, `@effect/platform-node`, `vite ^7 \|\| ^8`. A dependency of `apps/engine` and `infra` since M2 Part C |
 | `@alchemy.run/test` | 2.0.0-beta.87 | Alchemy's test harness: deploys a stack to a stage, runs a suite, destroys it. Used through its Vitest adapter, on Node. Dev dependency of `infra` |
-| `@effect/platform-bun`, `@effect/platform-node` | 4.1.5 | Peers of the Alchemy provider; nothing here imports them |
-| `@effect/sql-sqlite-node` | 4.1.5 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
+| `@effect/platform-bun`, `@effect/platform-node` | 4.1.6 | Peers of the Alchemy provider; nothing here imports them |
+| `@effect/sql-sqlite-node` | 4.1.6 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
 | `@cloudflare/workers-types` | 5.20261125.1 | The Workers runtime's global types, for `apps/engine` and `infra`. The same version the Alchemy provider brings in |
 | `@distilled.cloud/cloudflare` | 1.0.0-rc.20 | An Effect client for the Cloudflare REST API, a dependency of the provider. The integration suite lists and deletes D1 databases with it (`infra`, dev only); the D1 blocks use a client of Aemeth's own (M2 decision 36) |
-| `foldkit` | 0.171.0 | npm release matches the main branch. Peer: `effect ~4.1.0` |
-| `@foldkit/vite-plugin` | 0.29.1 | Peer: `vite ^8` |
-| `@foldkit/ui`, `@foldkit/devtools` | 0.171.0 line | Headless components; time-travel overlay |
-| `@effect/platform-cloudflare` | 4.1.5 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
-| `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.1.5 | |
-| `@effect/vitest` | 4.1.5 | Requires Vitest 5 |
-| `@effect/tsgo` | 0.73.4 | Replaces the Effect language service on TypeScript 7. Run as `effect-tsgo tsc` |
-| `typescript` | 7.0.2 | Alchemy's own repository uses 7.1 beta. Has no JS API |
-| `oxlint` | 1.94.0 | Held back from 1.95.0: `@effect/tsgo` 0.73.4 supports up to 1.94.0 |
-| `tsrs` | 7.1.0-beta.tsrs4 | Oxlint's type-aware backend. Held back from `tsrs5` for the same reason |
+| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `e747c0d` (2026-11-26) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Peer: `effect ^4.1.4`; `@effect/ui-devtools/node` also needs `@effect/platform-node`. Verified in the scratchpad, not yet a dependency: `apps/web` adds it, at the newest snapshot then, when UI code starts. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)) |
+| `happy-dom` | 21.0.4 | For Effect UI's `ssr` tests only; Story, Scene and Play tests run in Node without it. Not yet a dependency |
+| `@effect/platform-cloudflare` | 4.1.6 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
+| `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.1.6 | |
+| `@effect/vitest` | 4.1.6 | Requires Vitest 5 |
+| `@effect/tsgo` | 0.73.7 | Replaces the Effect language service on TypeScript 7. Run as `effect-tsgo tsc` |
+| `typescript` | 7.0.2 | 7.1 is in beta; `@effect/tsgo` 0.73.7 supports `7.1.0-beta`. Has no JS API |
+| `oxlint` | 1.95.0 | The highest `@effect/tsgo` 0.73.7 supports |
+| `tsrs` | 7.1.0-beta.tsrs5 | Oxlint's type-aware backend. The highest `@effect/tsgo` 0.73.7 supports |
 | `@cloudflare/oxlint-config` | 0.2.0 | Trial passed in M0 Part A, see [quality-rails.md](quality-rails.md) |
 | `oxfmt` | 0.80.0 | |
-| `vitest` | 5.1.1 | Runs on Node, not on the Bun runtime |
-| `vite` | 8.3.8 | |
+| `vitest` | 5.1.2 | Runs on Node, not on the Bun runtime |
+| `vite` | 8.3.8 | Not pinned in any `package.json`: Vitest brings it in. 8.4.0 is out; `apps/web` pins the latest as a dependency of its own when UI code starts |
 | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner` | 10.1.1 | Needs the `tsconfigFile` workaround, an explicit `plugins` entry, and to run from the repository root, see [milestones/m0.md](milestones/m0.md) |
 | `knip` | 6.48.0 | Parses with oxc, independent of TypeScript |
-| `lefthook` | 2.2.2 | |
-| `@types/bun` | 1.4.5 | Types for the Claude Code hook in `.claude/hooks`. Local runtime is Bun 1.4.4 |
+| `lefthook` | 2.2.4 | |
+| `@types/bun` | 1.4.5 | Types for the Claude Code hook in `.claude/hooks` and `scripts/`. Local runtime is Bun 1.4.4 |
 
 ## Constraints
 
-- **The `effect` version must satisfy both Alchemy and Foldkit.** Today that means 4.1.4 or later within 4.1. Foldkit's peer range is `~4.1.0`, so a new `effect` minor is adopted once Foldkit's range includes it. Foldkit is moving under the Effect organization, so this is expected to follow quickly.
-- **Foldkit feature development is paused.** Its author joined the Effect team on 2026-11-19, and a successor is being built inside Effect with a migration path. Critical fixes continue. Use the npm release.
+- **`effect` and every `@effect/*` package move together, at one exact version.** Since 4.1.6 the `@effect/*` packages need `effect ^4.1.6`. Alchemy accepts `^4.1.4` and Effect UI `^4.1.4`.
+- **Effect UI is installed from snapshots, pinned to a commit** ([decision 0011](decisions/0011-effect-ui.md)): `https://pkg.pr.new/Effect-TS/ui/<package>@<short sha>`, never `@main`, every Effect UI package at the same commit. A snapshot of a commit exists a few minutes after it lands on `main`; `bun run deps` takes the newest one that has. Bun installs the URLs and records each tarball's integrity in `bun.lock`. The packages are versioned `0.0.0`, so their peer ranges say nothing: the commit is the version.
+- **The npm package `effect-ui` is not Effect UI.** It is an unrelated package from 2022. Effect UI is `@effect/ui`, and is not on npm yet.
+- **Effect UI needs `strict` and `exactOptionalPropertyTypes`,** which `tsconfig.base.json` already sets, and the DOM in `lib` for `apps/web`.
+- **`@effect/tsgo` reports every Effect UI API as experimental** (`experimentalApiUsage`, a warning). `apps/web` allows `@effect/ui` by name in `allowedExperimentalApis` when it adds the dependency.
+- **Foldkit 0.x** gets critical fixes only, until Effect UI ships with an upgrade guide. It is not used here.
 - **Several Effect modules are marked unstable** and may break in minor releases: `effect/rpc`, `effect/http`, `effect/http-api`, `effect/workflow`, `effect/cluster`, `effect/sql`, `effect/cli`, `effect/ai`. The paths are not under `effect/unstable/`.
 - **Alchemy does not run inside a Worker.** Its plan and apply functions need Node or Bun.
-- **`@effect/tsgo` sets the ceiling for Oxlint and tsrs.** Check its "Supported Package Versions" table before moving either.
+- **`@effect/tsgo` sets the ceiling for Oxlint and tsrs.** Check its "Supported Package Versions" table (its `README.md` on npm) before moving either. 0.73.7 supports Oxlint 1.93.0 to 1.95.0 and tsrs `tsrs2`, `tsrs4` and `tsrs5`.
+- **CI's Bun matches the local Bun.** Bun 1.4.5 is out; CI stays on 1.4.4 until the owner upgrades the local runtime (`bun upgrade`), then both move. CI's Node is 26.13.1; the local Node is 26.12.1.
 - **Vitest and Stryker run on Node.** `bun --bun vitest` fails to start its workers. Node 22.18 or later is required (the Oxlint preset loads `oxlint.config.ts` with Node); Node 26 is used.
 - **`alchemy` and `@alchemy.run/cloudflare` move together,** at the same exact version, inside the range `@effect/platform-cloudflare` accepts.
 - **Alchemy's Cloudflare login is its own.** A profile in `~/.alchemy`, or `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` under `CI=true`. Wrangler's login is not used.
@@ -138,6 +142,17 @@ Run against the owner's Cloudflare account on a stage that was destroyed afterwa
 - Why a block's span is missing from Cloudflare's traces is answered by M2 gap 16 and decision 34: `@effect/platform-cloudflare`'s workflow runtime runs an attempt outside the invocation that started it.
 - The integration workflow passed in GitHub Actions on the first pull request, in about four minutes, with `CLOUDFLARE_ACCOUNT_ID` and an API token as repository secrets under `CI=true`. The permissions the token is thought to need are in [../infra/README.md](../infra/README.md).
 
+## Verified in the first upgrade pass (2026-11-26)
+
+Run in the scratchpad and in this workspace; nothing was deployed except the integration suite's own stage, destroyed afterwards.
+
+- **Moved:** `effect` and every `@effect/*` package 4.1.5 to 4.1.6, `@effect/tsgo` 0.73.4 to 0.73.7, `oxlint` 1.94.0 to 1.95.0, `tsrs` `tsrs4` to `tsrs5`, `vitest` 5.1.1 to 5.1.2, `lefthook` 2.2.2 to 2.2.4, and CI's Node 26.12.1 to 26.13.1. `bun run check` passed (1,156 tests), and `bun run mutate --incremental` scored 96.32 against a break threshold of 80. `bun run test:integration` passed its 11 tests on a `test_` stage in about nine minutes, and destroyed the stage. `staging` and `production` were not redeployed: they take 4.1.6 at their next deploy.
+- **Held:** CI's Bun at 1.4.4 (see "Constraints"), and TypeScript at 7.0.2, the latest stable release.
+- **Effect UI installs and runs with this workspace's toolchain.** In a scratch project on Bun 1.4.4: `@effect/ui`, `@effect/ui-kit` and `@effect/ui-devtools` at snapshot `e747c0d` beside `effect` 4.1.6, installed from their pkg.pr.new URLs with no peer warning. The README's counter type-checked with `effect-tsgo tsc` under `tsconfig.base.json`'s options with the DOM added to `lib`, reporting only `experimentalApiUsage` warnings and a `schemaNumber` suggestion. It built with Vite 8.4.0 and no plugin (174 kB, 60 kB gzipped), and its Story test (`@effect/ui/testing`) passed under Vitest 5.1.2 on Node.
+- **Effect UI ships its guide as `AGENTS.md` and `CLAUDE.md`** in `node_modules/@effect/ui`, beside `src/` and `dist/`.
+- **Effect UI's `main` moves fast:** 11 commits landed in the few hours between the snapshot installed at the start of this session and the check at its end, each with its own snapshot.
+- `@effect/ui-devtools` has a `bin`, `effect-ui-devtools`: its MCP server for agents, which needs `@effect/platform-node`.
+
 ## Not yet verified
 
 - PlanetScale Postgres branching, before the Postgres variant of recipe 4.
@@ -148,7 +163,8 @@ Run against the owner's Cloudflare account on a stage that was destroyed afterwa
 
 - Effect: https://effect.website and https://github.com/Effect-TS/effect
 - Alchemy: https://alchemy.run and https://alchemy.run/llms.txt
-- Foldkit: https://foldkit.dev/llms.txt, https://foldkit.dev/llms-full.txt, https://github.com/foldkit/foldkit
+- Effect UI: `node_modules/@effect/ui/AGENTS.md` once installed (it matches the snapshot); before that, `LLMS.md` and `ai-docs/` at the pinned commit of https://github.com/Effect-TS/ui, and https://ui.effect.website (the launch post: what changed from Foldkit 0.x)
+- Foldkit 0.x, for comparison only: https://foldkit.dev/llms.txt, https://github.com/foldkit/foldkit
 - Cloudflare Artifacts: https://developers.cloudflare.com/artifacts/
 - Cloudflare Workers, Durable Objects, D1 and R2: https://developers.cloudflare.com/llms.txt
 - `@effect/platform-cloudflare`: its `README.md` and `src/` in `node_modules`, which are ahead of the website

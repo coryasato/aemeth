@@ -9,8 +9,8 @@ Milestone work (M0, M1, …) is done in parts, one session each. Follow the `mil
 1. **Do not weaken or delete invariants.** Everything under `packages/core/src/invariants/` is written and owned by a person. Adding an invariant is fine. Changing or removing one needs explicit approval from the owner in the conversation.
 2. **A task is not done until every rail passes.** See [docs/quality-rails.md](docs/quality-rails.md). Report failures with their output; do not describe failing work as finished.
 3. **`packages/core` stays pure.** No infrastructure, network, clock or randomness except through Effect services. It must not import from `apps/*`, `packages/blocks` or `infra`.
-4. **Check current documentation before using a library API.** Effect, Alchemy and Foldkit change often, and memory of their APIs is unreliable. Sources are listed in [docs/versions.md](docs/versions.md).
-5. **Use the latest release that satisfies every constraint in [docs/versions.md](docs/versions.md).** Pin exact versions. Update that file when a version changes.
+4. **Check current documentation before using a library API.** Effect, Effect UI and Alchemy change often, and memory of their APIs is unreliable. Sources are listed in [docs/versions.md](docs/versions.md). For Effect UI, read `node_modules/@effect/ui/AGENTS.md` first: it matches the installed snapshot.
+5. **Use the latest release that satisfies every constraint in [docs/versions.md](docs/versions.md).** Pin exact versions, and Effect UI snapshots to a commit. Update that file when a version changes. Once a week a session offers to upgrade everything first, and the owner may skip it: see "Dependencies" in [docs/plan.md](docs/plan.md#dependencies).
 
 ## Conventions
 
@@ -37,5 +37,6 @@ Run from the repository root. Each exits non-zero on failure.
 | `bun run test:integration` | The integration suite in `infra/test`: deploys the stack to `$ALCHEMY_TEST_STAGE` (default `test_$USER`) on Cloudflare, drives the deployed engine, destroys the stage. Needs an Alchemy login with Access permission and `AEMETH_ACCESS_TEAM` set; see [infra/README.md](infra/README.md) |
 | `bun run drill:stages` | Not a check: deploys `staging` and `production` and runs the drill of Aemeth's own index, production against staging first, then against itself ([decision 0008](docs/decisions/0008-out-of-band-path.md)). It changes the stages that are kept; run it only when the owner asks |
 | `bun run mutate` | Stryker mutation testing on `packages/core`; fails below the `break` threshold in `packages/core/stryker.config.json` |
+| `bun run deps` | Not a check: lists every pinned dependency that is behind its latest release, Effect UI's snapshot and CI's actions, Bun and Node included. Exits 1 only if something could not be looked up. Run it for the weekly upgrade pass |
 
 Run `bun run check` before saying work is done; CI runs it and, in a job of its own, `bun run mutate --incremental` on every push, and `bun run test:integration` for every pull request. Run the integration suite yourself when a change touches `apps/engine/src/cloudflare`, `infra`, or how the engine stores a run; it creates and destroys real resources, so say so first. The pre-commit hook runs typecheck, lint and format check. Vitest and Stryker run on Node: never use `bun --bun` with them.

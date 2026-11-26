@@ -39,7 +39,7 @@ jobs:
           bun-version: 1.4.4
       - uses: actions/setup-node@v7.1.0
         with:
-          node-version: 26.12.1
+          node-version: 26.13.1
       - run: bun install --frozen-lockfile
       - name: Check the Cloudflare credentials are there
         working-directory: infra

@@ -16,7 +16,7 @@ The name comes from John Dee's *Sigillum Dei Aemeth*. *Emeth* is Hebrew for "tru
 
 ```
 apps/
-  web/        Foldkit UI: recipes, builder, runs, approvals
+  web/        Effect UI app: recipes, builder, runs, approvals
   engine/     Cloudflare Worker: API, run orchestration, event log
 packages/
   core/       Schemas, validator, transition function, invariants (pure, no infrastructure)
@@ -34,7 +34,7 @@ Dependencies point one way: `apps/*`, `packages/blocks` and `packages/recipes` d
 - [docs/milestones/](docs/milestones/): one file per milestone: its spec, written in its Part A, and once it closes its acceptance criteria and the record of how it closed
 - [docs/recipes.md](docs/recipes.md): the six recipes and their build order
 - [docs/quality-rails.md](docs/quality-rails.md): the checks every change must pass
-- [docs/versions.md](docs/versions.md): verified library versions and known constraints
+- [docs/versions.md](docs/versions.md): verified library versions and known constraints; `bun run deps` lists what has moved since
 - [docs/decisions/](docs/decisions/): one record per major decision
 - [CLAUDE.md](CLAUDE.md): rules for coding agents working in this repository
 - [.claude/skills/](.claude/skills/): project skills for coding agents, including the milestone workflow
@@ -45,4 +45,4 @@ M0 (workspace and rails) and M1 (core) closed on 2026-11-23. Every rail runs loc
 
 M2 (the engine and the restore drill) closed on 2026-11-26. The engine in `apps/engine` is a Cloudflare Worker deployed with Alchemy from `infra`: a workflow and a log entity per run on Durable Objects, an API behind Cloudflare Access whose tokens the engine checks itself, an index of runs in D1 and an archive of finished runs in R2. The restore drill's blocks run against real D1 databases, and the drill has been run end to end, failed at each step and killed at each step on stages made for the purpose and destroyed afterwards; CI does the same for every pull request. `staging` and `production` are deployed, and production has run the drill of Aemeth's own index against staging and then against itself, checking that archived runs replay to the states the index records. What outlives M2 is in [decision 0010](docs/decisions/0010-engine-run-model-and-stages.md); the spec and its evidence are in [docs/milestones/m2.md](docs/milestones/m2.md).
 
-Next is the UI design session, before M3: the Foldkit schemas, the screens and their state diagrams. Progress is in [docs/plan.md](docs/plan.md#status).
+Next is the UI design session, before M3: the Effect UI Components and their schemas, the screens and their state diagrams. The UI is built on Effect UI, Foldkit's successor inside Effect ([decision 0011](docs/decisions/0011-effect-ui.md)). Dependencies are upgraded weekly ([decision 0012](docs/decisions/0012-keeping-dependencies-current.md)). Progress is in [docs/plan.md](docs/plan.md#status).

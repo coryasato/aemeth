@@ -25,17 +25,22 @@ Milestones and their acceptance criteria live in `docs/plan.md` until they close
 | A closed milestone's "Active milestone" section, as history | `docs/milestones/m<N>.md`, appended at the close |
 | A decision that outlives the milestone | `docs/decisions/<NNNN>-<slug>.md` (new record; do not reopen an accepted one unless the owner asks) |
 | A version, or a constraint between versions | `docs/versions.md` |
+| The date of the last dependency upgrade pass | `docs/plan.md`, "Dependencies" |
 | A rail, or what a tool trial found | `docs/quality-rails.md` |
 | The commands that run the checks | `CLAUDE.md`, "Running the checks" |
 
 Write each fact in one home and link to it from the others.
+
+## Start of every session: is an upgrade pass due?
+
+Read the "Dependencies" line in `docs/plan.md`. If seven days or more have passed since its date, ask the owner before anything else, with the AskUserQuestion form: upgrade now (recommended), or skip for this session. If the owner upgrades, read and follow [upgrade-pass.md](upgrade-pass.md). If the owner skips, read nothing more about it, leave the date as it is, and go on with the part.
 
 ## Part A: research and spec
 
 Every milestone opens with Part A. It builds no product code.
 
 1. Read `docs/plan.md` for the milestone, the decisions it cites, `docs/versions.md` and `docs/quality-rails.md`.
-2. Check current versions on the npm registry and current documentation for every library the milestone touches (sources are in `docs/versions.md`). Do not rely on memory of Effect, Alchemy or Foldkit APIs.
+2. Check current versions (`bun run deps`) and current documentation for every library the milestone touches (sources are in `docs/versions.md`). Do not rely on memory of Effect, Effect UI or Alchemy APIs.
 3. Resolve unknowns by running them. Install into the session scratchpad, not the repository, and record what was run and what happened.
 4. Write `docs/milestones/m<N>.md`:
    - **Part A findings:** what was verified and how, including what failed and the workaround.

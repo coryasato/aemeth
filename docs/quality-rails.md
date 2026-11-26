@@ -12,7 +12,7 @@ Most code in this repository is written by coding agents, so correctness has to 
 | Property tests | Inputs generated from the app's own Schemas | `packages/core` |
 | Path checking | The recipe validator, run against the six recipe fixtures | `packages/core` |
 | Run state machine | State-guided random event sequences against `transition`, invariants checked after each event | `packages/core` |
-| UI logic | Foldkit Story and Scene tests | `apps/web` |
+| UI logic | Effect UI Story, Scene and Play tests ([decision 0011](decisions/0011-effect-ui.md)) | `apps/web` |
 | Test quality | Stryker mutation testing | `packages/core` |
 | Dead code and dependencies | knip | Everything |
 | Import boundary | A check that `packages/core` imports no other workspace package | `packages/core` |
@@ -108,7 +108,7 @@ These were inferred from the rule list on 2026-11-23, then run against Effect-st
 | `unicorn/prefer-top-level-await` | Style only; Effect programs are run through a runtime | Adjust if noisy |
 | `typescript/array-type` (forces `Array<T>`) | Style only | Keep unless it clashes with generated code |
 | `no-console` | Applies everywhere, including scripts | Keep. Use Effect's logger |
-| React and `jsx-a11y` rules (about 40) | Do not apply to Foldkit | Leave on; they should never fire |
+| React and `jsx-a11y` rules (about 40) | Do not apply to Effect UI, which has no JSX | Leave on; they should never fire |
 
 `reportUnusedDisableDirectives` is an error in this preset, so every disable comment must still be needed.
 

@@ -18,22 +18,23 @@
     "drill:stages": "vitest run --root infra --config vitest.stages.config.ts",
     "knip": "knip",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run knip",
-    "mutate": "stryker run packages/core/stryker.config.json"
+    "mutate": "stryker run packages/core/stryker.config.json",
+    "deps": "bun scripts/deps.ts"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
-    "@effect/tsgo": "0.73.4",
-    "@effect/vitest": "4.1.5",
+    "@effect/tsgo": "0.73.7",
+    "@effect/vitest": "4.1.6",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/bun": "1.4.5",
-    "effect": "4.1.5",
+    "effect": "4.1.6",
     "knip": "6.48.0",
-    "lefthook": "2.2.2",
+    "lefthook": "2.2.4",
     "oxfmt": "0.80.0",
-    "oxlint": "1.94.0",
-    "tsrs": "7.1.0-beta.tsrs4",
+    "oxlint": "1.95.0",
+    "tsrs": "7.1.0-beta.tsrs5",
     "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
