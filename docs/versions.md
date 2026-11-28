@@ -14,7 +14,7 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 | `@effect/sql-sqlite-node` | 4.1.6 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
 | `@cloudflare/workers-types` | 5.20261125.1 | The Workers runtime's global types, for `apps/engine` and `infra`. The same version the Alchemy provider brings in |
 | `@distilled.cloud/cloudflare` | 1.0.0-rc.20 | An Effect client for the Cloudflare REST API, a dependency of the provider. The integration suite lists and deletes D1 databases with it (`infra`, dev only); the D1 blocks use a client of Aemeth's own (M2 decision 36) |
-| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `e747c0d` (2026-11-26) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Peer: `effect ^4.1.4`; `@effect/ui-devtools/node` also needs `@effect/platform-node`. Verified in the scratchpad, not yet a dependency: `apps/web` adds it, at the newest snapshot then, when UI code starts. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)) |
+| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `ce02e79` (2026-11-28) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Peer: `effect ^4.1.4`; `@effect/ui-devtools/node` also needs `@effect/platform-node`. Verified in the scratchpad, not yet a dependency: `apps/web` adds it, at the newest snapshot then, when UI code starts. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)) |
 | `happy-dom` | 21.0.4 | For Effect UI's `ssr` tests only; Story, Scene and Play tests run in Node without it. Not yet a dependency |
 | `@effect/platform-cloudflare` | 4.1.6 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
 | `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.1.6 | |
@@ -152,6 +152,17 @@ Run in the scratchpad and in this workspace; nothing was deployed except the int
 - **Effect UI ships its guide as `AGENTS.md` and `CLAUDE.md`** in `node_modules/@effect/ui`, beside `src/` and `dist/`.
 - **Effect UI's `main` moves fast:** 11 commits landed in the few hours between the snapshot installed at the start of this session and the check at its end, each with its own snapshot.
 - `@effect/ui-devtools` has a `bin`, `effect-ui-devtools`: its MCP server for agents, which needs `@effect/platform-node`.
+
+## Verified in the design session, Part A (2026-11-28)
+
+Run in the scratchpad; details in [milestones/design.md](milestones/design.md). No dependency of the workspace changed.
+
+- **Effect UI at snapshot `ce02e79`** installs beside `effect` 4.1.6 with no peer warning. `e747c0d` was the snapshot of the first upgrade pass.
+- **A Component, a polled `Query.Service` and a `Command.Service` over `packages/core`** type-check with `effect-tsgo tsc` under this workspace's options with the DOM in `lib`. Beside `@effect/ui`, the view's `AsyncResult` is `effect/reactivity`, which `@effect/tsgo` reports as unstable: `apps/web` allows both by name when it adds the dependency.
+- **Story, Scene and Play tests** (`@effect/ui/testing`, `@effect/ui/html/testing`) pass under Vitest 5.1.2 on Node with no DOM environment. A Play's `TestClock` drives a query's `refetchInterval`.
+- **`refetchInterval` takes a function of the last result** and stops polling when it returns `undefined`. A `Command.Service`'s `invalidates` refetches a watched query at once.
+- **`@effect/ui-kit` is unstyled:** no theme, tokens, CSS or icons.
+- **The local Bun is 1.4.5;** CI still pins 1.4.4, for the next upgrade pass.
 
 ## Not yet verified
 
