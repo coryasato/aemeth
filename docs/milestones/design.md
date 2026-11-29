@@ -1,6 +1,10 @@
 # Design session: the UI
 
-The design session before M3. It builds no product code. What it must produce is in [../plan.md](../plan.md#design-session-the-ui): the screen list, the Effect UI Components of the run view and the builder with their Model and Message schemas, and their state diagrams.
+The design session before M3. It built no product code. It closed on 2026-11-29; what outlives it is [decision 0013](../decisions/0013-ui-architecture-and-visual-system.md).
+
+## Acceptance criteria
+
+Before M3. Produces the screen list, the Effect UI Components of the run view and the builder with their Model and Message schemas, and their state diagrams ([decision 0011](../decisions/0011-effect-ui.md)). The throwaway sketches from planning are a starting point only: they were drawn for Foldkit 0.x, where the whole app was one Model.
 
 Part A, on 2026-11-28, is this spec: what was verified, what was decided, and the parts that follow. Its starting point was a design brief the owner brought from a planning conversation. The brief is not in the repository; what was kept from it, changed or dropped is under [The brief](#the-brief).
 
@@ -119,34 +123,42 @@ The run list keeps its filters in the search (`?state=`, `?recipe=`). Two things
 
 ### Components
 
-A first cut. Parts B and C settle each one's Schemas.
+Redrawn at the close, on 2026-11-29, to match the decisions below. The first cut had a start page, a sortable step list and a checks panel, which decisions 67 to 71 and 83 replaced. The Schemas are in [../design/run-view.md](../design/run-view.md) and [../design/builder.md](../design/builder.md), which were compiled before those decisions and say so.
 
 ```
-App                     Model: route. Queries: me, attention (count of waiting and needs-attention runs)
-├─ Shell                view function: navigation, the attention count, who is signed in
-├─ RunListPage          Queries: runs (by the route's filters), polled
-│  ├─ RunRow            view function
+App                     Model: route, whether the navigation is folded. Queries: me, attention (runs that wait or need attention)
+├─ Shell                view function: "Start a run", "Needs you" with its count, "Runs", "Recipes", who is signed in
+├─ StartPanel           Component, open while the search has ?start: the recipe, then its inputs and what the run will touch.
+│                       Command StartRun, then a push to the run (decision 83)
+├─ RunListPage          Queries: runs (by the route's filters), counts by state, recipes; the selected run's events while the preview is open.
+│  │                    Model: which folds are open, whether the "Needs you" card is expanded. Command AcknowledgeRun
+│  ├─ NeedsYouCard      view function over the attention query
+│  ├─ RunRow            view function, one row with two layouts; folding successes is a pure function of the loaded page
+│  ├─ RunPreview        view function
 │  └─ StateChip         view function, used everywhere a state is shown
 ├─ RunPage              Queries: events (polled until final), recipe (never stale)
 │  ├─ RunHeader         view function
-│  ├─ GatePanel         Component, across the page while a gate waits: Commands ApproveGate, DenyGate. Event: Answered
-│  ├─ Timeline          view function over a derived view, one of the left column's two tabs; selection is the route's
-│  ├─ EventLog          Component, the other tab: follows the end of the log until the user scrolls away
-│  ├─ StepInspector     view function, the right column: the selected step's declaration, inputs, outputs, error and events
+│  ├─ GatePanel         Component, across the page while a gate waits: Commands ApproveGate, DenyGate. Events: Answered,
+│  │                    and which button has the focus, for the timeline's marks (decision 81)
+│  ├─ Timeline          view function over a derived view, one of the left pane's three tabs; selection is the route's
+│  ├─ EventLog          Component, the second tab: follows the end of the log until the user scrolls away
+│  ├─ Resources         view function, the third tab: over core's per-path view and the run's events (decision 38)
+│  ├─ StepInspector     view function, the right pane: the selected step's declaration, inputs, outputs, error and events
 │  └─ CancelRun         Component: Command CancelRun
-├─ RecipeListPage       Queries: recipes
-├─ RecipePage           Queries: recipe, blocks
-├─ StartRunPage         Model: the form. Command StartRun, then a push to the run
-└─ RecipeEditorPage     (M4) Model: the draft document, the selection. Queries: blocks, the saved draft
-   ├─ StepList          Component over the kit's SortableList
-   ├─ StepEditor        Component: block, bindings, for-each
-   ├─ ChecksPanel       view function over validate(draft, blocks), computed, never stored
-   └─ PublishDialog     Component: Command PublishRecipe
+├─ RecipeListPage       Queries: recipes; the selected recipe's last runs while the preview is open
+├─ RecipePage           Queries: recipe, blocks, its last runs. Model: the path chosen and the step reached on it
+│  └─ Spine             view function over a pure layout function of the recipe (decisions 67 and 78); read-only here
+└─ RecipeEditor         (M4) one Component. Model: the draft document, the selection, what the drawer shows. Queries: blocks, the saved draft
+   ├─ Spine             the same view, with editing
+   ├─ StepEditor        view of the Model, in the drawer
+   ├─ Checks            view function over validate(draft, blocks), computed, never stored; in the drawer
+   └─ PublishDrawer     view of the Model, in the drawer: Command PublishRecipe
 ```
 
 - **A view function has no state; a Component has a Model, a Command or both.** `StateChip` and `Timeline` are functions. `GatePanel` is a Component because it has a confirmation in progress and Commands of its own.
 - **The timeline is a pure function** in `apps/web/src/domain`: from a `ValidRecipe` and a run's events to phases, steps, attempts, for-each items and waits. It is where M3's third criterion is met, and it is tested with core's generators, not through a view.
 - **A draft recipe is Model,** not query data: the user wrote it. Its checks are computed from it in the view.
+- **The editor is one Component,** since the step editor, the checks and publishing all edit or read one draft; M4 splits off whatever needs a Model of its own ([found in Part C](#found-while-building-part-c)).
 
 ### Visual system
 
@@ -176,7 +188,7 @@ App                     Model: route. Queries: me, attention (count of waiting a
 | `Finalizing` | Finishing | teal tint | as Running | as Running |
 | `Succeeded` | Succeeded | green tint | `#86D39C` / `#16321F` | `#2D7443` / `#DDEFE2` |
 | `Failed` | Failed | red tint | `#E97871` / `#3E1615` | `#7C130D` / `#F7DAD7` |
-| `Cancelled` | Cancelled | muted text, border-strong | `#9A948A` | `#6E675C` |
+| `Cancelled` | Canceled | muted text, border-strong | `#9A948A` | `#6E675C` |
 | `NeedsAttention` | Needs attention | solid red | `#141316` / `#F2776F` | `#FFFDF8` / `#B3261E` |
 
 - **`Failed` and `NeedsAttention` share a hue and differ in weight.** A failed run is a tinted chip like any other. A run that needs attention is a solid chip, is pinned above every other run, and puts a banner on its own page that names the cleanups that failed (`failedCleanups` in core).
@@ -214,6 +226,8 @@ For M3's own Part A to specify. The Schemas of the API move to `packages/core`, 
 | `GET /api/runs/:id/events?after=<seq>`, so a poll of a long log reads only what is new | Decision 37, and M2 gaps 10 and 20 |
 | `GET /api/me` | The shell |
 | `GET /api/runs`, with filters by state and recipe and a cursor | The run list |
+| `GET /api/runs/attention`: the runs that wait for approval, and those that need attention and are not acknowledged | Decision 23: the "Needs you" card and the count |
+| `POST /api/runs/:id/acknowledge`, with a required note, written to the index row with who and when | Decisions 22 and 66 |
 | The index row's state gains `WaitingForApproval`, written when a gate opens and when it closes | Decision 4 |
 | `GET /api/recipes` and `GET /api/recipes/:id` | The recipe list and starting a run |
 | `GET /api/runs/:id/recipe`: the document the run started with, and the declarations of its blocks | The timeline, and what comes next |
@@ -425,7 +439,7 @@ A third view, where each value came from drawn as a graph, is for Part C with th
 - **The icons on the board are stand-ins,** drawn for the board. The Tabler set is drawn in M3.
 - **Typefaces load from Google Fonts on the board only,** and Helix Mono from two files uploaded to the board (regular and medium, SIL Open Font License 1.1, from its repository). Aemeth serves its own (decision 15).
 - **The `Cancelled` state reads "Canceled" to the user,** in American spelling; core's tag is unchanged. The owner confirmed it.
-- **The Run view page of the board is kept as it stands,** the owner said on 2026-11-28, until a firm decision changes or removes a design. *Four have since: decisions 67, 81, 82 and 83.* The owner also confirmed the type (decision 15) and the direction of the layout (decisions 32 to 37) on seeing them, and has not yet closed B1.
+- **The Run view page of the board is kept as it stands,** the owner said on 2026-11-28, until a firm decision changes or removes a design. *Four have since: decisions 67, 81, 82 and 83.* The owner also confirmed the type (decision 15) and the direction of the layout (decisions 32 to 37) on seeing them, and closed B1 later that day.
 
 ## Part C: the builder
 
@@ -536,7 +550,7 @@ Check C1 was taken up on 2026-11-29.
 - **A draft of a recipe whose blocks are not built** can be drawn (the gradual release is one). Whether it can be published is for M4's Part A.
 - **The editor on a phone** shows the steps and the checks. How much editing a phone gets is not decided; a failure path of its own has no place in one column yet.
 - **The recipe list's preview** does not show a draft: who saved it, when, and whether its checks hold.
-- **The references the advice came with** (a screen recording and two sheets of frames from it) are in `docs/private/`, which is not committed, and are removed when the session closes. The board is the record.
+- **The references the advice came with** (a screen recording and two sheets of frames from it) were in `docs/private/`, which is not committed, and were removed when the session closed on 2026-11-29. The board is the record.
 
 ### More from the references
 
@@ -546,7 +560,7 @@ On 2026-11-29 the owner asked the session and the planning conversation, separat
 
 **Still proposals on the board, 2026-11-29:**
 
-- **The path played, reworked at the owner's word** ([the prototype](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-AltDot)). The dot crosses the gap between two steps and stops at the next step's edge; it never passes under a card. The edge then lights softly from where the dot met it, round the border both ways to where the path leaves (the foot of the card, or its side where a failure edge starts), and fades back once the path has moved on, so that nothing stays lit but the step's own words. The failing step's edge lights in red. Pause works on the board, and with reduced motion nothing moves and the path is lit. Seven looks for the edge were tried on the board: a solid outline, a wide halo, three kinds of light travelling round the border, and a dot that rode the edge the shorter way. The owner kept this one: the travelling lights raced on the long side or read as a game, and a soft outline that fades says "this step, now" and no more. Whether M3 builds it is still Part A's (decision 75). A second version is kept beside it for a later choice ([the variant](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-AltDotShadow)): the same edge, with the card glowing once as the edge is drawn, rising with it and gone when it has faded. The owner asked on 2026-11-29 that both stay on the board.
+- **The path played, reworked at the owner's word** ([the prototype](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-AltDot)). The dot crosses the gap between two steps and stops at the next step's edge; it never passes under a card. The edge then lights softly from where the dot met it, round the border both ways to where the path leaves (the foot of the card, or its side where a failure edge starts), and fades back once the path has moved on, so that nothing stays lit but the step's own words. The failing step's edge lights in red. Pause works on the board, and with reduced motion nothing moves and the path is lit. Seven looks for the edge were tried on the board: a solid outline, a wide halo, three kinds of light traveling round the border, and a dot that rode the edge the shorter way. The owner kept this one: the traveling lights raced on the long side or read as a game, and a soft outline that fades says "this step, now" and no more. Whether M3 builds it is still Part A's (decision 75). A second version is kept beside it for a later choice ([the variant](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-AltDotShadow)): the same edge, with the card glowing once as the edge is drawn, rising with it and gone when it has faded. The owner asked on 2026-11-29 that both stay on the board.
 - **Found on the board:** a board in the first place of a canvas page does not animate, and the same file animates anywhere else. A still board is kept there. Switching a board's theme with its Tweak also stops its animation for a while. Both are the board's behavior and not the design's: the same pages animate in both themes when rendered by themselves.
 - **"Start a run" as a panel** was a proposal here and is now decision 83.
 
@@ -575,3 +589,78 @@ Every board now has the new navigation. The run's page, the recipe's page, the s
 - One pass over every document for American spelling, as the owner chose, kept apart from the design changes.
 - A decision record for the UI's architecture and visual system. M3's and M4's sections in [../plan.md](../plan.md) gain what this session added to them. [../versions.md](../versions.md) and the README's status are brought up to date.
 - **Shown to work by:** each thing the session must produce traced to its section here, and `bun run check` passing.
+
+### What the session had to produce, and where it is
+
+| It had to produce | Where |
+|---|---|
+| The screen list | [Screens and routes](#screens-and-routes), and the board's "Run view (M3)" and "Builder (M4)" pages |
+| The Components of the run view, with their Model and Message Schemas | [The tree](#components); [../design/run-view.md](../design/run-view.md), "Components" |
+| The Components of the builder, with their Schemas | [../design/builder.md](../design/builder.md), "The editor" |
+| Their state diagrams | [../design/run-view.md](../design/run-view.md), five diagrams; [../design/builder.md](../design/builder.md), "Saving" and "Publishing" |
+| The visual system | [Visual system](#visual-system), [../design/tokens.css](../design/tokens.css) and the board's "Foundations" page |
+| What M3 adds to the engine | [The table](#what-m3-adds-to-the-engine) |
+| What outlives the session | [Decision 0013](../decisions/0013-ui-architecture-and-visual-system.md), and M3's and M4's sections in [../plan.md](../plan.md) |
+
+### The board, checked at the close
+
+On 2026-11-29 the board's generator was run again and its output compared with the live board: every artboard's content matched, so the generator is the source of all 44. The text of every artboard was then read against the decisions above, against the other artboards, and against the recipe files and the block declarations. The decisions and the boards agree. What did not agree was the sample data, in fourteen places, all fixed in the generator, rendered in both themes and published:
+
+- **A destroy block was said to have nothing to undo.** `d1.destroyDatabase` declares that it cannot be undone, and [a run that needs attention](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-RunAttention) now says so. It is the kind of fault Part B found twice: wording written from a block's name and not its declaration.
+- **A check's outputs were invented.** [The event log](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-RunLog) gave `verify` three outputs; `d1.checkAgainstExport` gives one, `rowsCompared`, as the builder's values lane already said. The event's time was also a day early for a run dated "yesterday".
+- **`workers.shiftTraffic`'s undo was named as itself.** It is `workers.rollBack`, on [the compact cards](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-AltSpineCompact).
+- **A for-each that could not have happened.** [The run over 212 items](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-RunForEach) showed an item waiting on a retry while a later batch ran, and two items that each took 36 seconds inside a step 50 seconds old. The engine runs batches of four and starts the next when the last has ended ([M2 decision 22](m2.md#decisions-made-in-this-spec)), so a retry holds its batch. The step is now 3 min 49 s old with three items that failed for good, and its counts still add up to 212. An item counted as failed and as done while it was still retrying is gone with it.
+- **Two clocks on one list.** The run list showed a run 1 min 12 s old started at 14:06 beside one 3 min 40 s old started at 14:02. The running run now starts at 14:01, and the folded line of 14:05 sits above it, since a fold stands at the place of its latest run.
+- **Two runs with one id,** in the run list: the last six characters were the same on a run of yesterday and one of Nov 26.
+- **"5 of the last 6 succeeded"** on the recipe's page, its preview and the start panel, where the run list shows four of the drill's last six: one failed and one needs attention. The six marks now show both.
+- **A run's input shown as a name** in the run list's preview, where the start panel takes a database's id and every other board shows one.
+- **A header that could not be the drill's.** [The sheet of headers](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-RunStates) said "step 3 of 4" of a recipe with six steps, and "3 steps undone" of a failed `verify`, in a recipe where no step has an undo. That line is now a gradual release whose `rollBack` failed, which is the one way a run of today's recipes ends with three steps undone. Two lines named a step `check` that the gradual release calls `check50`.
+- **A cleanup that ended after its run.** `destroyTemp`'s times on the attention board put `record` one second past the run's end.
+- **Three drafts drawn and two counted.** The builder's recipe list marked two recipes as having a draft; a third, of the environment cleanup, is [drawn](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderForEach).
+- **Three changes listed and four made.** The draft of v4 adds two checks, as the Details tab says; [the changes](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderChanges) and [the publish drawer](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPublish) listed one.
+- **One check, two answers.** The Details tab said `IrreversibleOnlyAfterApproval` bears on no step; the recipe's page names `restore` and `destroyTemp`. Details now agrees.
+- **A version published before runs of the one before it.** Details dated v3 to Nov 21, and the run list has runs of v2 on Nov 26 and 27. v3 is now dated Nov 27, between the last run of v2 and the first of v3.
+
+**Left as it is, and why:**
+
+- **[The read-only recipe](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderReadOnly) is an eighth recipe, `nightly-restore`, that no list shows.** It is a draft with no published version, and the recipe list has no place for one yet. That place is a design question, not a slip in the data, so it is on M4's list in the plan.
+- **The run view's recipe list shows no drafts and the builder's does.** The first is M3's screen, which has none.
+- **The phone's waiting run has no counts on its timeline,** which decision 81 would give it. Decided and not drawn; on M3's list.
+- **Two proposals are still open** on the "Proposals" page: the path played, in two versions, and compact cards.
+
+### The spelling pass
+
+Every tracked Markdown file was passed over for American spelling: "canceled" and "canceling" in prose, "afterward", "toward", "traveling", "serializes", "honors" and "authorized". Core's `Cancelled` tag and every other identifier are unchanged; a state table's label now reads "Canceled", as the user reads it. Code comments and test names were not part of this pass.
+
+## Closed
+
+Closed on 2026-11-29. The "Active milestone" section of [../plan.md](../plan.md) as it stood, with its links pointed from this file.
+
+### Active milestone: Design session, the UI
+
+Opened 2026-11-26, after M2 closed. Unnumbered, in four parts. What it must produce is under [Design session](#acceptance-criteria) below; the spec is [milestones/design.md](design.md).
+
+**Why:** M3 builds the run view and M4 the builder on Effect UI ([decision 0011](../decisions/0011-effect-ui.md)), and both need their Components, their Model and Message schemas and their screens decided before code. The engine's API and its run states, which the screens show, are settled by M2 ([decision 0010](../decisions/0010-engine-run-model-and-stages.md)).
+
+**What it sets up:** the screen list; the tree of Effect UI Components for the run view and the builder, with each one's Model and Message schemas and its queries; their state diagrams; the visual system; and what M3 must add to the engine for the screens ([the spec's table](design.md#what-m3-adds-to-the-engine)).
+
+**Left out:** any UI code (M3 and M4). The mock-ups are on an artifact design board; it is cited by link and artboard name and no copy of it is kept in the repository. The tokens are in `docs/design/`.
+
+**Split into parts,** one session each:
+
+- **Part A: research and spec.** Effect UI's current API, a spike of a polled run view on core, what the engine does not yet give the UI, and the owner's design brief. Closes A1.
+- **Part B: the run view.** The visual system and mock-ups of M3's screens, the API they need, their Components with Schemas, and their state diagrams. Closes B1 to B4. *The owner reviews the mock-ups.*
+- **Part C: the builder.** The same for M4's screens. Closes C1 to C3. *The owner reviews the mock-ups.* Started on 2026-11-28 at the owner's word with B1 held open: the owner has more to say on the Run view and will ask for other views of some panels.
+- **Part D: close.** A decision record, and M3's and M4's sections brought up to date. Closes D1.
+
+**Done when:**
+
+- [x] **A1. The spec is written,** with its findings, decisions flagged for the owner, and the later parts with their groups added here. *2026-11-28. [milestones/design.md](design.md). Effect UI was installed at snapshot `ce02e79` in the scratchpad and its `AGENTS.md` read. A spike of a run view on it and on `packages/core` type-checked with `effect-tsgo tsc` and passed three tests under Vitest 5.1.2 (a Story, a Scene and a Play): in the Play a query polled every 2 seconds, showed an approval at once and stopped once the log replayed to a final state, which answers M2 gap 7 without WebSockets. Eight things the engine does not yet give the UI were found, a route that lists runs among them. The owner accepted decisions 1 to 4 in the session, and decision 10 (who started a run, a new optional field on `RunStarted`). The "throwaway sketches from planning" were not found in the repository: `docs/archive/intro.md` has none of the UI, and the owner's brief stood in for them. `bun run deps` showed ten dependencies behind; none was moved.*
+- [x] **B1. The visual system is checked and the mock-ups reviewed:** a script computes the contrast of every pair in the token file and fails under 4.5:1 for text or 3:1 for a control's edge, the typefaces are chosen from a few set side by side, and the owner has reviewed the mock-ups of M3's screens in both themes. *2026-11-28. The tokens are in [design/tokens.css](../design/tokens.css) and `bun run contrast` passes its 56 pairs (and failed on a planted pale gray and on a token in no pair); [the board](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg) is up with nine artboards in both themes and four type options: IBM Plex, Inter with JetBrains Mono, Helix Mono throughout, which the owner asked for in place of Geist, and Helix Mono with IBM Plex Sans for prose at 13px. The owner chose Helix Mono with IBM Plex Sans for prose (decision 15), and found the boxed state chips heavy in it, so the board now shows quiet ones (decision 26). The board was then reviewed against renders of every artboard in both themes and at a phone's width, which found and fixed two clipped frames and four smaller faults; succeeded and failed were given different lightness so that they stay apart for readers who cannot tell red from green (decision 27); and five other logos were drawn beside the current seal, which the owner kept (decision 21). After advice the owner brought from a planning conversation, each product it named was researched and a run's page was laid out again: the gate across the top, then the timeline or the event log beside a step inspector (decisions 28 to 31), with a new artboard of a run that succeeded. The Foundations page was then cleared of the type and logo comparisons. The layout was then held against screenshots of Temporal, Linear and GitHub, and Inngest's description, and rebuilt for a production's worth of data: a full-window frame with a left navigation, dense rows, a run list grouped by day and loaded by a cursor, a timeline on a time axis, a for-each of 212 items that folds, and an event log with filters that opens a row to its JSON (decisions 32 to 37). The owner then chose the quiet chips, confirmed the type and the layout's direction, and asked that the Run view designs be kept as they stand. After a second piece of advice, on showing what a recipe does to resources, the owner accepted a Resources tab, the plan of a run, a `Records` effect for the record blocks, a gate's list that starts unchecked and "Elapsed" in the header (decisions 38 to 42); all are on the board. The recipe's page was then rebuilt on advice the owner agreed with, and a recipe list added (decisions 43 to 46); holding the page against the blocks' declarations found two statements about undo on the board that were not so, now corrected. After Part C the owner asked for other layouts of the run list; five were drawn on a Proposals page, and the owner chose the fifth and a new mark for the current page, which were moved into the Run view page on 2026-11-28 with the recipe list in the same frame (decisions 56 to 64). The run's page was then reviewed: nine faults were fixed on the board, a gate may be approved with nothing checked, and an acknowledgment carries a note (decisions 65 and 66; [the spec](design.md#the-runs-page-reviewed)). `bun run contrast` passes its 56 pairs. The owner closed the check on 2026-11-28, and three boards were drawn after: a run's page on a phone, the recipe chooser, and the sheet of every state's header again. No screenshots are kept: the board is cited by link.*
+- [x] **B2. The API the screens need is written as Schemas** that compile against core, and every field of every M3 screen is traced to a route or to a function of core. *2026-11-28. [design/run-view.md](../design/run-view.md), "The API" and "Where each screen's fields come from". The Schemas compiled with `effect-tsgo tsc` in the scratchpad against `packages/core`. Tracing the fields found two the index cannot give: a run that needs attention has no way to leave the pinned group (decision 22, which the owner accepted: it is acknowledged on its index row), and "3 steps undone" is not on a row of the list (decision 25).*
+- [x] **B3. M3's Components have their Schemas,** compiling against the pinned snapshot with `update` written, and `Story.explore` finds no state of the gate panel or the cancel that has no way out. *2026-11-28. Nine Components in [design/run-view.md](../design/run-view.md), compiled against Effect UI `ce02e79` with no error. `Story.explore` closed on the gate panel and on the cancel: every reachable state was reached, and a decision is in flight exactly while the Component says it is submitting. A guard taken out of the cancel's confirm, so that a second press sent a second cancel, failed the search. The gate panel's guard against approving with nothing checked was later removed at the owner's choice (decision 65), and the search still closes. Five tests passed in the scratchpad under Vitest 5.1.2. The timeline's derived view was left for M3's Part A, against the real `validate` and `decide`.*
+- [x] **B4. M3's state diagrams and wording are complete:** a state, a track or a reason of core with no wording does not compile, and every Message of B3 is on a transition. *2026-11-28. Five diagrams and the wording tables in [design/run-view.md](../design/run-view.md). The check changed from a script to records typed over core's literals (`Record<RejectionReason, …>` and the like), which the compiler holds to the same thing: 9 states, 3 tracks, 18 rejection reasons and 9 refusals have their words.*
+- [x] **C1. The builder's mock-ups are reviewed** by the owner, and B1's script still passes. *2026-11-29. The builder's boards were first brought into line with the Run view (the recipe list, the recipes' versions, and path counts that were not computed). Two rounds of proposals followed, and the owner chose the spine over the table: decisions 67 to 71, with 72 to 76 from advice the owner brought, each checked against the code ([the spec](design.md#the-editor-reviewed)). The "Builder (M4)" page is sixteen boards on the spine, each rendered in both themes before it was published, and the recipe's page in the Run view is the same drawing. A second review the owner brought found three small things, all fixed: an unavailable Publish now looks unavailable and says why, an approval shows its failed ending too, and the path chooser's counts say what they count. Four requirements were accepted without boards (decisions 77 to 80), and two proposals were chosen for the Run view: a decision's consequence marked before it is made, and a path stepped through (decisions 81 and 82; [the review](design.md#more-from-the-references)). After the check closed the owner also chose "Start a run" as a panel over the page that is open, in place of a page of its own (decision 83). A path played with a moving dot, and compact cards, are left on the board's Proposals page, not decided. The owner closed the check on 2026-11-29. `bun run contrast` passes its 56 pairs and `bun run check` passes (1,156 tests).*
+- [x] **C2. M4's Components have their Schemas and the API they need,** compiling with `update` written, and every case of core's `ValidationFailure` has a place on the screen. *2026-11-28. [design/builder.md](../design/builder.md). The builder's API Schemas and the `RecipeEditor` Component compiled with `effect-tsgo tsc` against `packages/core`, `packages/blocks` and Effect UI `ce02e79`, with no error. All six cases of `ValidationFailure` have a row in the table of where each shows. The editor is one Component where the spec named four, and five of its Messages have no update written yet; both are recorded under "Found while building Part C". A gap for M3 turned up: nothing ties a gate's lists to the outputs that approve them.*
+- [x] **C3. M4's state diagrams are complete,** and `Story.explore` finds no draft that can be published with a failing check. *2026-11-28. Two diagrams, saving and publishing, in [design/builder.md](../design/builder.md). Two tests passed under Vitest 5.1.2 against the real `restore-drill` recipe and block catalog: the drill holds and without `destroyTemp` it does not; and to seven moves, over every order of removing that step, saving, opening the dialog, confirming and closing, with both answers of each Command, a publish is never sent for a draft that does not hold. With the guard taken out the search failed. The search was bounded at seven moves, not run to a close.*
+- [x] **D1. The session is closed:** a decision record is written, M3's and M4's sections say what the session added to them, and `bun run check` passes. *2026-11-29. [Decision 0013](../decisions/0013-ui-architecture-and-visual-system.md) records the UI's architecture and visual system. M3's and M4's sections in the plan each say what was settled, what is decided and not drawn, and what their Part A takes up. Each thing the session had to produce is traced to its place in [the spec](design.md#what-the-session-had-to-produce-and-where-it-is). The board was checked first: its generator reproduces all 44 artboards, the decisions and the boards agree, and fourteen faults in the sample data were fixed and published ([the review](design.md#the-board-checked-at-the-close)). The spec's tree of Components was redrawn to match decisions 67 to 71 and 83; the two code sketches were left as compiled, with their notes. Every tracked document was passed over for American spelling. The reference material in `docs/private/inspiration/` was removed. `docs/versions.md` needed no change: Effect UI is still recorded at `ce02e79` and nothing was installed. `bun run check` passes (1,156 tests) and `bun run contrast` passes its 56 pairs. Two proposals stay open on the board, the path played and compact cards. M3 is opened with Part A.*

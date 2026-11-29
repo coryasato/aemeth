@@ -83,7 +83,7 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 ## Verified in M1 Part C (2026-11-23)
 
 - No version changed. M1 still adds no runtime dependency to `packages/core`.
-- `Schema.isMinLength` and `Schema.isMaxLength` apply to arrays, and the derived generator honours them constructively: a 64-number array ran 500 times under `it.prop` with no discards.
+- `Schema.isMinLength` and `Schema.isMaxLength` apply to arrays, and the derived generator honors them constructively: a 64-number array ran 500 times under `it.prop` with no discards.
 - `Result.succeed`, `Result.fail`, `Result.isFailure`, `Result.getOrThrow`, `Option.match` and `Option.map` are used as documented in 4.1.5.
 - `Array.isArray` does not narrow a `ReadonlyArray` member out of a union in TypeScript 7.0.2; use a type guard.
 
@@ -126,7 +126,7 @@ No version changed, and nothing was added: `packages/core` still depends on `eff
 
 ## Verified in M2 Part C (2026-11-25)
 
-Run against the owner's Cloudflare account on a stage that was destroyed afterwards; details in [milestones/m2.md](milestones/m2.md).
+Run against the owner's Cloudflare account on a stage that was destroyed afterward; details in [milestones/m2.md](milestones/m2.md).
 
 - The Worker bundles from this workspace's packages (`workspace:*`, TypeScript sources, JSON recipe files) with `main: import.meta.url` in `apps/engine` and the stack in `infra`. A first deploy of the whole stage takes about 15 seconds, a redeploy about 8.
 - The class form `Cloudflare.Worker<Self>()(id, props, init)` takes props as an Effect that needs `Stack` and yields other resources; the plain call form does not. `env` on the props binds plain variables, read at run time from `Cloudflare.WorkerEnvironment`. A resource's props may be an Effect too.
@@ -144,7 +144,7 @@ Run against the owner's Cloudflare account on a stage that was destroyed afterwa
 
 ## Verified in the first upgrade pass (2026-11-26)
 
-Run in the scratchpad and in this workspace; nothing was deployed except the integration suite's own stage, destroyed afterwards.
+Run in the scratchpad and in this workspace; nothing was deployed except the integration suite's own stage, destroyed afterward.
 
 - **Moved:** `effect` and every `@effect/*` package 4.1.5 to 4.1.6, `@effect/tsgo` 0.73.4 to 0.73.7, `oxlint` 1.94.0 to 1.95.0, `tsrs` `tsrs4` to `tsrs5`, `vitest` 5.1.1 to 5.1.2, `lefthook` 2.2.2 to 2.2.4, and CI's Node 26.12.1 to 26.13.1. `bun run check` passed (1,156 tests), and `bun run mutate --incremental` scored 96.32 against a break threshold of 80. `bun run test:integration` passed its 11 tests on a `test_` stage in about nine minutes, and destroyed the stage. `staging` and `production` were not redeployed: they take 4.1.6 at their next deploy.
 - **Held:** CI's Bun at 1.4.4 (see "Constraints"), and TypeScript at 7.0.2, the latest stable release.

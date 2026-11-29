@@ -23,8 +23,8 @@ M1 fixed the three things every later milestone builds on. Each was put to the o
 
 ### Paths and invariants
 
-- **The validator checks every path a run could take:** main, undo in reverse order, then `finally`, with a cancelled path before each step on the normal track, at each gate and partway through each for-each (17, 19).
-- **Undo is per for-each item** (16). **A failure handler runs to its end** and is never cancelled; neither is cleanup (18).
+- **The validator checks every path a run could take:** main, undo in reverse order, then `finally`, with a canceled path before each step on the normal track, at each gate and partway through each for-each (17, 19).
+- **Undo is per for-each item** (16). **A failure handler runs to its end** and is never canceled; neither is cleanup (18).
 - **A failed cleanup does not stop the cleanups after it, and ends the run in `NeedsAttention`,** a final state for a person (3). On the validator's paths, cleanups fail one at a time (25).
 - **Two rules apply to every recipe, with no opt-out:** an irreversible step runs only after an approval, and a temporary resource is cleaned up (4, 23). A recipe asserts the others. The rules are owned by a person.
 

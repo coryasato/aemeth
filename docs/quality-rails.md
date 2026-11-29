@@ -20,7 +20,7 @@ Most code in this repository is written by coding agents, so correctness has to 
 | CI | GitHub Actions | All of the above on every push |
 | Engine decisions | `decide` played against scripted outcomes over generated recipes and over the six recipe files, each log checked by `transition` and by `followsRecipe` against the validator's paths | `packages/core`, `packages/recipes` |
 | Block services | A block's code is typed to need exactly the services it lists; a use of another is kept in a test as an expected compile error, and at run time the engine withholds it | `packages/blocks`, `apps/engine` |
-| Integration | A temporary Alchemy stack per pull request, destroyed afterwards: `bun run test:integration` deploys a stage, drives the deployed engine over HTTP through Access, and destroys the stage | `apps/engine`, `infra` |
+| Integration | A temporary Alchemy stack per pull request, destroyed afterward: `bun run test:integration` deploys a stage, drives the deployed engine over HTTP through Access, and destroys the stage | `apps/engine`, `infra` |
 | Archive | A finished run has one object in the archive, its whole log, which replays through `transition` to the state the index records; checked at the end of every engine test, and on the deployed stage | `apps/engine` |
 | Log storage | The log's tests run against the in-memory log and against the SQL log the Worker uses, on Node's SQLite | `apps/engine` |
 | Tracing | Effect spans recorded in Cloudflare's trace of each invocation, which Cloudflare can export over OTLP; one span per execution of a block, checked with an in-memory tracer at the end of every engine test | `apps/engine` |
@@ -37,7 +37,7 @@ Found in M1 Part A ([milestones/m1.md](milestones/m1.md)):
 
 Found in M1 Part C:
 
-- **Build a fixed-length array with `isMinLength` and `isMaxLength`,** then make every choice from it by index. It does not stall, and the property shrinks towards zeros.
+- **Build a fixed-length array with `isMinLength` and `isMaxLength`,** then make every choice from it by index. It does not stall, and the property shrinks toward zeros.
 - **Compare whole values at least once per shape.** A test that compared paths rendered as text missed a stray field that a test comparing the objects found.
 - **Check the property's own oracle on a hand-written case.** The path-shape property first failed because its expectation was wrong, not the code.
 - **A stage's tests look only at that stage,** but fail if an earlier stage rejected the recipe: otherwise "no errors here" passes for a recipe that never got there.
@@ -47,7 +47,7 @@ Found in M1 Part D, on the run state machine:
 
 - **Give the property two opinions.** The generator reads the state to list what could arrive next, so it cannot judge that state. The run invariants are checked by separate code that reads only the log.
 - **Say which candidates must be rejected.** Each state lists good events and bad ones, and the property fails if a good one is rejected or a bad one accepted. Without the bad ones, a `transition` that accepts everything passes.
-- **Count how often each rare case is reached, then choose the number of runs.** A coverage test that a case was reached at least once fails by chance if the case is rare. The rarest here were reached twice in a thousand runs at first. Weighting the generator towards them brought that to about fifteen, so a thousand runs are enough.
+- **Count how often each rare case is reached, then choose the number of runs.** A coverage test that a case was reached at least once fails by chance if the case is rare. The rarest here were reached twice in a thousand runs at first. Weighting the generator toward them brought that to about fifteen, so a thousand runs are enough.
 - **A coverage test from Part C failed by chance at the close.** The path tests asked for a generated recipe with more than 50 paths, which 300 runs gave about 4 times and, one run in fifty, not at all. It stopped `bun run mutate` at its first test run. The threshold is now 20, reached about 80 times.
 - **The same happened to a coverage test written in Part D.** The round-trip test of `RunEvent` missed its rarest value, in one generated event in about a hundred, one run in twenty at 300 runs. When a coverage test is added, work out or count how often its rarest case comes up, and run the suite many times in a row before calling it done.
 - **Weight choices by repeating them, never by a counter the sequence moves.** Offering an event "when `seq` is even" meant that dropping one event changed what every later number picked, and a failing sequence would not shrink.
