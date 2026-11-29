@@ -19,7 +19,8 @@
     "knip": "knip",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run knip",
     "mutate": "stryker run packages/core/stryker.config.json",
-    "deps": "bun scripts/deps.ts"
+    "deps": "bun scripts/deps.ts",
+    "contrast": "bun scripts/contrast.ts"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",

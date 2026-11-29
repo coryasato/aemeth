@@ -19,6 +19,7 @@ Milestone work (M0, M1, …) is done in parts, one session each. Follow the `mil
 - **Make impossible states unrepresentable.** Prefer tagged unions over optional fields and booleans.
 - **Schemas are defined once** in `packages/core` and reused by the engine, the API, the UI and the tests.
 - **Messages and events are facts in the past tense** (`StepSucceeded`, `ApprovalDenied`), not commands.
+- **A design board is the design.** Cite it by its link and the artboard's name, and read it live through the artifact tools when a part needs it. Never save a copy, a screenshot or an export of it in the repository. A render made to check a board goes to a temporary directory.
 - **Blocks declare what they touch.** Every block states its reads, writes and undo. A block that writes and has no undo must say so explicitly.
 
 ## Running the checks
@@ -37,6 +38,7 @@ Run from the repository root. Each exits non-zero on failure.
 | `bun run test:integration` | The integration suite in `infra/test`: deploys the stack to `$ALCHEMY_TEST_STAGE` (default `test_$USER`) on Cloudflare, drives the deployed engine, destroys the stage. Needs an Alchemy login with Access permission and `AEMETH_ACCESS_TEAM` set; see [infra/README.md](infra/README.md) |
 | `bun run drill:stages` | Not a check: deploys `staging` and `production` and runs the drill of Aemeth's own index, production against staging first, then against itself ([decision 0008](docs/decisions/0008-out-of-band-path.md)). It changes the stages that are kept; run it only when the owner asks |
 | `bun run mutate` | Stryker mutation testing on `packages/core`; fails below the `break` threshold in `packages/core/stryker.config.json` |
+| `bun run contrast` | Not part of `check`: computes the WCAG contrast of every pair of color tokens in `docs/design/tokens.css`, in both themes. Exits 1 if a pair is under its minimum or a token is in no pair. Run it after changing a color |
 | `bun run deps` | Not a check: lists every pinned dependency that is behind its latest release, Effect UI's snapshot and CI's actions, Bun and Node included. Exits 1 only if something could not be looked up. Run it for the weekly upgrade pass |
 
 Run `bun run check` before saying work is done; CI runs it and, in a job of its own, `bun run mutate --incremental` on every push, and `bun run test:integration` for every pull request. Run the integration suite yourself when a change touches `apps/engine/src/cloudflare`, `infra`, or how the engine stores a run; it creates and destroys real resources, so say so first. The pre-commit hook runs typecheck, lint and format check. Vitest and Stryker run on Node: never use `bun --bun` with them.

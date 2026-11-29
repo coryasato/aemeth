@@ -1,0 +1,41 @@
+/*
+ * Aemeth's color tokens (docs/milestones/design.md, "Visual system"). Each is
+ * light-dark(<Vellum>, <Obsidian>): the light value first, then the dark one. `bun run contrast`
+ * reads this file and checks every pair that is read as text or as a control's edge.
+ * M3 moves the file into apps/web as it is.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Neutrals */
+  --bg: light-dark(#f6f2e9, #141316);
+  --surface: light-dark(#fffdf8, #1d1c20);
+  --border: light-dark(#e3dccd, #3a383e);
+  --border-strong: light-dark(#857d70, #716d78);
+  --text: light-dark(#1f1c18, #ece6d9);
+  --text-muted: light-dark(#6e675c, #9a948a);
+
+  /* Accent (lapis): links, focus, selection. Brand (brass): the seal and the wordmark only. */
+  --accent: light-dark(#2b5bb8, #7a9cf5);
+  --brand: light-dark(#8a6a1f, #c9a24b);
+
+  /*
+   * Run states: a state's text is read on the page, and on <state>-fill in a boxed chip.
+   * In both themes failed is the darker of succeeded and failed, as well as a different hue,
+   * so the two stay apart for someone who cannot tell red from green.
+   */
+  --running-text: light-dark(#0b5f6b, #7fd6e0);
+  --running-fill: light-dark(#d8f0f2, #0f3338);
+  --waiting-text: light-dark(#7a4e00, #f1c66a);
+  --waiting-fill: light-dark(#fbebc8, #3a2e12);
+  --undoing-text: light-dark(#4f3896, #c4b2f2);
+  --undoing-fill: light-dark(#e9e3f8, #2c2444);
+  --succeeded-text: light-dark(#2d7443, #86d39c);
+  --succeeded-fill: light-dark(#ddefe2, #16321f);
+  --failed-text: light-dark(#7c130d, #e97871);
+  --failed-fill: light-dark(#f7dad7, #3e1615);
+
+  /* Needs attention is the one solid chip. */
+  --attention-text: light-dark(#fffdf8, #141316);
+  --attention-fill: light-dark(#b3261e, #f2776f);
+}

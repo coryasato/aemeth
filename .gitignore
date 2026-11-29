@@ -32,3 +32,6 @@ docs/archive/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local working files, such as the generator the design boards are published from
+docs/private/
