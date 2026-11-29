@@ -36,7 +36,7 @@ The editor draws exactly that: the main path as a list, each failure path as a n
 
 ## The editor's screen
 
-- **A bar:** the breadcrumb, when the draft was last saved and what it is based on, the checks as a button ("7 checks hold", "2 checks fail", "2 wiring problems · checks not run"), "Discard draft" and "Publish". When the draft does not hold, Publish is unavailable.
+- **A bar:** the breadcrumb, when the draft was last saved and what it is based on, the checks as a button ("7 checks hold", "2 checks fail", "2 wiring problems · checks not run"), "Discard draft" and "Publish". Publish is unavailable, and says why, whenever a check fails or the checks have not run: a draft with a wiring problem has no verdict, and that is not a pass.
 - **Two tabs:** Steps, and Details (title, description, the recipe's inputs, the checks it declares and those that are always on, and its versions).
 - **Steps is the spine.** Step cards on one line, numbered down the whole recipe. A card has the step's name, its description, its block and what it touches. `finally` is below the ending, under a divider that says it always runs.
 - **The lane, to the right of the cards,** has one of two things. Failure paths: steps that take the default share one dashed line to one ending; a step's own edge, a gate's denial and a shared failure path are drawn, and every path ends at a terminal. Or values: one column a value, with a line from the step that gives it to the last that takes it.

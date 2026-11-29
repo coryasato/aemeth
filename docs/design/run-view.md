@@ -2,6 +2,8 @@
 
 Part B of the [design session](../milestones/design.md), 2026-11-28. The design of M3's screens, as far as code can state it. Every block of TypeScript here compiled in the session scratchpad with `effect-tsgo tsc`, against `packages/core` as it is and Effect UI at snapshot `ce02e79`. The views are stubs: a view is M3's work, and the mock-ups on the [design board](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg) show what each draws.
 
+**Changed after this was written, 2026-11-29.** The code below is as it compiled on 2026-11-28 and has not been compiled again. Four decisions since change what M3 builds from it, and M3's Part A takes them up: the recipe's page is drawn as a spine with a path that can be stepped through (decisions 67, 72 and 82); an open gate marks what an answer would do, with counts on the timeline's rows (decision 81); and starting a run is a panel in the URL's search (`?start`, `?start=<recipe>`) over whatever page is open, so the `StartRun` route and `StartRunPage` below become a panel of `App` (decision 83). They are in [the spec](../milestones/design.md#decisions-made-in-this-spec).
+
 It is a sketch to build from, not code to copy: M3 writes each file where it belongs, with its tests.
 
 ## The API
