@@ -110,9 +110,9 @@ And three that follow from the code:
 | `/` | Run list | M3 |
 | `/runs/:runId` | Run detail: header, gate panel or attention banner, then the timeline or the event log beside the step inspector. The view and the selected step or event are in the search (`?view=`, `?step=`, `?event=`) | M3 |
 | `/recipes` | Recipe list: read-only in M3; drafts and versions in M4 | M3, M4 |
-| `/recipes/:recipeId` | Recipe: its steps, failure paths, `finally` list and invariants, read-only | M3 |
+| `/recipes/:recipeId` | Recipe: the spine of its steps, failure paths and `finally`, a path chooser, and a rail of its runs, inputs, version and checks, read-only (decision 67) | M3 |
 | `/recipes/:recipeId/start` | Start a run: a form of the recipe's typed inputs | M3 |
-| `/recipes/:recipeId/edit` | Editor: step list, step editor, checks panel, publish | M4 |
+| `/recipes/:recipeId/edit` | Editor: the spine, with the step editor, the checks and publishing in a drawer (decisions 68 to 71) | M4 |
 | `/*` | Not found | M3 |
 
 The run list keeps its filters in the search (`?state=`, `?recipe=`). Two things are not routes: the Worker's plain answer to a request with no identity, and the app's "signed out" state when its own session ends mid-use.
@@ -289,7 +289,7 @@ Decisions 38 to 42 were put to the owner on 2026-11-28 and accepted:
 Decisions 43 to 46 followed advice on the recipe's page that the owner brought the same day and agreed with in the main. They are defaults the owner can overturn:
 
 43. **A recipe's page leads with how its runs have gone:** its last six runs as marks that link to them, when it last succeeded, and how many of the six did. For a drill that is the fact worth opening the page for.
-44. **The plan is in the step list, not beside it.** Each step's row says what it touches, with the plan's symbols. A path is chosen above the list ("All succeed", one for each step that can fail, "Canceled"): the step that fails on it is marked, the steps it does not reach are dimmed, and the result it ends in is named. Under a step is where its failure leads, read from the recipe's edges; an outcome with no edge shows the default, a failed end, then the undo phase, then `finally`. *It replaces the separate plan of decision 40 on this page. The start form keeps its plan.*
+44. **Replaced in part by decision 67: the steps are drawn as the spine, and a step's way out is in the lane, not in a row under it. The path chooser and the plan's symbols on each step stand.** **The plan is in the step list, not beside it.** Each step's row says what it touches, with the plan's symbols. A path is chosen above the list ("All succeed", one for each step that can fail, "Canceled"): the step that fails on it is marked, the steps it does not reach are dimmed, and the result it ends in is named. Under a step is where its failure leads, read from the recipe's edges; an outcome with no edge shows the default, a failed end, then the undo phase, then `finally`. *It replaces the separate plan of decision 40 on this page. The start form keeps its plan.*
 45. **A check is named by its rule,** says whether this recipe declares it or it is always on, and names the steps it bears on. A recipe's page is two panes: the steps on the left, and on the right its runs, inputs, version and checks.
 46. **There is a recipe list,** which the board lacked: each recipe with its version, its last run, when it last succeeded and how many runs it has had, in two groups, those ready to run and those whose blocks are not built. In M3 the recipes are the files the engine is deployed with, so a recipe has one version to start; earlier versions are kept with the runs that used them.
 
@@ -300,8 +300,8 @@ Decisions 47 to 53 were made in Part C, on 2026-11-28. They are defaults the own
 49. **The checks panel says which stage the validator reached.** With a wiring problem it shows that the invariants have not run, not that they hold. Violations are grouped by rule, with the count of paths and the shortest of them.
 50. **The editor validates in the browser, and the engine decides.** Publishing sends the draft's revision; the engine validates that draft itself and refuses with the stage it failed at.
 51. **A draft is saved two seconds after the last edit, against its revision.** A save made on an older copy is refused and never merged. A recipe has one draft.
-52. **Publishing shows what changed since the last version,** names every check that was removed, and what a run would touch that it did not before. Runs in flight keep their version. While the dialog is open the draft cannot be edited.
-53. **A step's failure target is shown in the list only when it is not the default,** and set in the step editor. In the editor a default under every step doubled the list's length. **A gate always shows where a denial goes,** default or not: no recipe today gives a gate a `Denied` edge, so each ends as failed, then Undo, then Finally, and the list says so under the gate.
+52. **The dialog is a drawer since decision 71; what it shows stands.** **Publishing shows what changed since the last version,** names every check that was removed, and what a run would touch that it did not before. Runs in flight keep their version. While the dialog is open the draft cannot be edited.
+53. **On the spine since decision 68: the default is one dashed line to one ending, and a step's own edge is drawn in the lane.** **A step's failure target is shown in the list only when it is not the default,** and set in the step editor. In the editor a default under every step doubled the list's length. **A gate always shows where a denial goes,** default or not: no recipe today gives a gate a `Denied` edge, so each ends as failed, then Undo, then Finally, and the list says so under the gate.
 54. **Steps are numbered in order down the whole list:** the main path, then each failure path, then `finally`. A picker's "← step 2" means that number.
 55. **A step's failure target is one value, the edge in the draft.** The row under a step and the step editor's "If it fails" both show it and both send `PickedFailureTarget`; neither keeps a copy. For a gate the same Message sets its `Denied` edge.
 56. **Chosen by the owner: the navigation is the same on every page and folds to a strip of icons.** It holds "Start a run", then "Needs you" with its count, "Runs" and "Recipes", each with an icon, and who is signed in beside the button that folds it ([folded](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-RunListNavFolded)). A page's own filters are on the page, never in the navigation. This adds to decision 32.
@@ -315,6 +315,19 @@ Decisions 47 to 53 were made in Part C, on 2026-11-28. They are defaults the own
 64. **"Start a run" opens a recipe chooser,** the searchable picker the recipe filter uses, and then that recipe's start form. The recipe list is in the same frame ([Recipe list](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-RecipeList)): one line a recipe, the two groups of decision 46, and "Start…" on each recipe that can run. It is drawn open over the run list ([the chooser](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-StartChooser)): the recipes that can run first, each with how many inputs it takes and when it last ran, then those that cannot run yet. A recipe's page has no "Start a run" of its own, since the one in the navigation is on every page; opened from a recipe's page, the chooser starts on that recipe.
 65. **Chosen by the owner: a gate can be approved with nothing checked.** The button reads "Approve, destroy nothing…", its dialog says that none of what was listed is destroyed ([the second dialog](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-Dialogs)), the steps after it have nothing to do, and the run succeeds. Deciding that nothing should go is a result, not a failure, and counting it as one would skew a recipe's history. A denial means the run should not go on. The engine already takes an approval of an empty list, so this is the panel's guard removed; it replaces the last part of decision 39 and the property B3 first explored.
 66. **An acknowledgment carries a note of what was done,** asked for when a run that needs attention is acknowledged ([the last dialog](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-Dialogs)), and shown on the run with who and when. It is still on the index row and not an event, since a final state takes none (decision 22). The note is required, so that the record does not end at "may still exist".
+
+Decisions 67 to 76 were made on 2026-11-29, when check C1 was taken up. The owner chose 67 to 71 and accepted 72 to 76 in the session, after two rounds of proposals on the board and two pieces of advice from a planning conversation, each checked against the code ([the editor, reviewed](#the-editor-reviewed)):
+
+67. **Chosen by the owner: a recipe's page is drawn as the spine,** read-only ([Recipe](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-Recipe)): step cards on one line, a step's way out in a lane on the right, `finally` under a divider, the path chooser above, and the rail of decision 45 beside it. With a draft, the bar says so and offers "Edit the draft…". It replaces the table of decision 44. So the spine is one Component that M3 builds for this page and for nothing else yet; M4 makes it editable.
+68. **Chosen by the owner: the editor is the spine** ([the draft](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderEditor), [ten steps](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderHandlers), [a gate and for-each](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderForEach)). A card has the step's name, its plain description, its block and what it touches. Steps that take the default failure share one dashed line to one ending; a step with its own edge has it drawn, and a failure path that several steps share is one card that says how many lead to it. A gate has its own shape and always shows where a denial goes. A step that runs for each item is a stacked card. Every path visibly ends. The table and its boards are off the board.
+69. **Chosen by the owner: the step editor, the checks and publishing take no permanent space.** Selecting a card opens the step editor in a drawer ([a step selected](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderSelected), [wiring an input](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderSource)); the checks are a button in the bar that opens the same drawer ([a check fails](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderFailing), [wrong wiring](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderWiring)). A failing check's note is on the card at fault and its path is lit on the cards. The drawer behaves as the run list's preview does (decision 62).
+70. **Chosen by the owner: one view of a recipe's data, in two places.** The selected card lists what it takes, and the cards that make those values say what they feed. For the whole recipe the lane switches from failure paths to values, one column a value, in line with the cards ([values](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderFlow)). The Data flow tab and its arcs are gone, as is a lifelines tab that was drawn beside them; the editor's tabs are Steps and Details ([Details](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderDetails)).
+71. **Chosen by the owner: publishing is a drawer beside the spine,** not a dialog ([publish](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPublish)). "Publish…" marks the changes on the cards and opens the drawer with the list of changes, the checks, what a run now touches, and the two buttons, the safe one with the focus. What decision 52 says it shows, and that the draft cannot be edited meanwhile, stand. The same marks can be shown without publishing ([changes since v3](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderChanges)).
+72. **Accepted by the owner: a path is chosen by what happens on the main path,** on the recipe's page and in the editor ([a path chosen](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPath)): all succeed, one choice for each step that can fail or be denied, and canceled. Each choice says how many of the validator's paths it stands for, since the rest differ only in whether a cleanup step fails or where a cancel lands: the drill's 27 paths are 3, 3, 3, 3, 3 and 12.
+73. **Accepted by the owner: a path that is only being shown is lit by brightness; red is for a check that fails and a run that failed.** A walkthrough dims what is not reached and marks the step that fails and the ending it leads to. The moving dot is the text's color, not a new accent.
+74. **Accepted by the owner: resources are columns beside the spine,** as the run's Resources tab draws them (decision 38), not a map of nodes that appear and disappear. A recipe's drawing never moves when it is played.
+75. **Accepted by the owner: a path can be played, on the recipe's page first** ([the prototype](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-AltDot), which moves). A dot goes down the line from step to step and each step lights as it is reached, computed from the validator's path and nothing else. It always stands for a step on a computed path or, later, an event in a log. With reduced motion the path is lit and nothing moves. Lists and finished runs stay still. Whether M3 builds it is for M3's Part A; the prototype is CSS on the board, and Effect UI was not installed to try it.
+76. **Accepted by the owner: a run's flow with replay, and a map of every resource, are under "Later"** in [the plan](../plan.md#later), with compact cards ([drawn, and parked](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-AltSpineCompact)) until a recipe needs them.
 
 ## Part B: the run view
 
@@ -400,7 +413,7 @@ The design of M4's screens. Started on 2026-11-28 in the same session as Part B,
 
 **Where its results are:**
 
-- The "Builder (M4)" page of [the design board](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderEditor): the recipe list with drafts, the editor in four states (a draft that holds with an input being wired, a failing check with its path lit, wrong wiring, a gate with a shared failure path), where each value comes from, and publishing.
+- The "Builder (M4)" page of [the design board](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderEditor): the recipe list with drafts, and the editor as a spine in fifteen boards, listed in [../design/builder.md](../design/builder.md). *Redrawn on 2026-11-29 (decisions 67 to 76); the table it was first drawn as is off the board.*
 - [../design/builder.md](../design/builder.md): what the list editor can draw, the screen, where each kind of validation failure shows, the API and its tables, the editor Component with its Messages and update, its two state diagrams, and what was explored.
 
 ### C1: mock-ups
@@ -453,7 +466,9 @@ One point needed no change: once a gate is answered its panel is gone, the gate 
 
 ### An idea to draw when the builder is reviewed
 
-The owner brought this from a planning conversation on 2026-11-28, to be drawn beside the current editor on a Proposals page when check C1 is taken up. It is not decided and not yet drawn. It changes the editor's layout and not its model: the picker that says why each source fits, "the checks have not run yet", the lit failing path, the publish dialog's diff and its guard on removed checks all stay.
+*Drawn on 2026-11-29 and chosen by the owner: decisions 67 to 71. What follows is the idea as it was brought.*
+
+The owner brought this from a planning conversation on 2026-11-28, to be drawn beside the current editor on a Proposals page when check C1 is taken up. It changes the editor's layout and not its model: the picker that says why each source fits, "the checks have not run yet", the lit failing path, the publish dialog's diff and its guard on removed checks all stay.
 
 1. **A spine, not a table.** Steps are cards on one vertical line. On a card the step's name is largest, its plain description next, and the block's id small and muted; what it touches is small chips on the right. The recipe's shape shows before any text is read.
 2. **Branches leave the spine.** Failure paths sit in a lane to the right. A shared failure path such as `rollBack` is one card that every step points to ("fails → rollBack" on each, "← from N steps" on the target), not a row under each. Endings are drawn as terminals ("ends, succeeded", "ends, failed · undo skipped"), so every path visibly ends. A gate has its own shape and always shows where a denial goes.
@@ -468,6 +483,40 @@ To settle when it is drawn, noted by the session and not part of the idea:
 - That a check's failing path is still shown in full when the checks panel is closed, since the path is the explanation.
 - The drawer is the run list's preview pattern (decision 62), so the two should behave alike.
 - A gate's denial is already always shown (decision 53); the spine would draw it as an edge.
+
+### The editor, reviewed
+
+Check C1 was taken up on 2026-11-29.
+
+**Brought up to date first.** The builder's boards were held against the settled Run view. The frame, the navigation and the marks were current, since they come from shared code. Three things were not:
+
+- **The recipe list** was still the table that decision 58's layout replaced. It is now the Run view's list with a "draft" mark on a recipe and "New recipe…".
+- **The builder's recipes contradicted the Run view's and the files.** The editor showed `aemeth-restore-drill` as a draft of v4 that adds `checkArchive`; that recipe is at v1 and has the step. The draft is now `restore-drill` v4, based on the v3 the recipe's page shows. Gradual release was "not published" and is v1; its draft is v2.
+- **Numbers on the boards were not computed.** The gradual release was drawn with eight of its ten steps, and the path counts were guesses: core's `validateDocument` gives 27 paths for `restore-drill`, 33 for the drill of Aemeth's index, which the v4 draft matches step for step, 66 for the gradual release and 24 for the environment cleanup. A count on a board is now the validator's or is not given.
+
+**Then two rounds of proposals,** on a page of their own. The first set the spine beside the table with its step editor as a drawer, and drew Details and a lifelines tab. The owner found the spine far better and made it the base. The second built seven ideas on it: a path chosen, adding a step, a gate with for-each, changes since the published version, compact cards, values in the lane, and the recipe's page as the same drawing.
+
+**Advice from the owner's planning conversation, checked.** Two documents, both held against the code before anything was taken:
+
+| Advised | What the code says | Taken |
+|---|---|---|
+| One picture with three sources: the recipe, the validator's paths, a run's log | Each entry of a path's view has its step, outcome, block, what it touches with where each value came from, and what it creates (`PathView`). Enough to caption every step. It is not exported yet, which is already on M3's list | Decisions 67 and 75 |
+| A selector of paths, with 13 paths for the drill and 31 for the release | The counts were this session's own guesses, since corrected: 27 and 66. Most paths differ only in a cleanup failing or where a cancel lands | Decision 72 |
+| Monochrome, with state colors on chips only | A failing check already lights its path red, and red for failed is decision 1 | Decision 73 |
+| A resource map whose nodes appear and disappear | The same document asks that nodes never jump; the run's page already draws resources as columns | Decision 74 |
+| A Flow tab with replay on a run's page; a map of every resource | Replay is under "Later" already, and the Run view is kept as it stands | Decision 76 |
+| In the block picker, run the validator on each block placed at that point | A step just placed has inputs that are not set, so validation stops at the wiring stage and no invariant runs. A check's verdict depends on what the step is given: `d1.applyMigration` holds on the run's own temporary database and fails two checks on `production` | The picker says which blocks fit and that the verdict depends on the input ([adding a step](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderAdd)). Marking each source in an input's picker with the checks it would fail is for M4's Part A |
+| Cloudflare's product icons on nodes | Icons are about sixteen from Tabler's outlines | Not taken |
+
+**States drawn once the spine was the editor:** [wrong wiring](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderWiring), where the checks have not run; [a recipe the spine cannot draw](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderReadOnly), opened read-only with the reason (decision 47); and [the editor on a phone](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPhone), one column with no lane.
+
+**Not settled:**
+
+- **Reordering** is a grip on each card; dragging and the keyboard are not drawn. The table had them from the kit's `SortableList`.
+- **A draft of a recipe whose blocks are not built** can be drawn (the gradual release is one). Whether it can be published is for M4's Part A.
+- **The editor on a phone** shows the steps and the checks. How much editing a phone gets is not decided; a failure path of its own has no place in one column yet.
+- **The recipe list's preview** does not show a draft: who saved it, when, and whether its checks hold.
+- **The references the advice came with** (a screen recording and two sheets of frames from it) are in `docs/private/`, which is not committed, and are removed when the session closes. The board is the record.
 
 ### The layout review
 

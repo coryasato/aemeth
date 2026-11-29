@@ -2,7 +2,27 @@
 
 Part C of the [design session](../milestones/design.md), 2026-11-28. The design of M4's screens, as far as code can state it. Every block of TypeScript here compiled in the session scratchpad with `effect-tsgo tsc`, against `packages/core` and `packages/blocks` as they are and Effect UI at snapshot `ce02e79`. The view is a stub. It is a sketch to build from, not code to copy.
 
-The mock-ups are on the "Builder (M4)" page of the [design board](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderEditor): [the recipe list with drafts](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderList), [the editor](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderEditor), [a failing check with its path lit](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderFailing), [wrong wiring](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderWiring), [a gate and a shared failure path](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderHandlers), [where each value comes from](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderFlow) and [publishing](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPublish).
+The mock-ups are on the "Builder (M4)" page of the [design board](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderEditor). The editor was redrawn as a spine on 2026-11-29 ([decisions 67 to 76](../milestones/design.md#decisions-made-in-this-spec)); the code below was written against the table it replaced, and its model is unchanged: one draft document, one edge per failure target, the same Messages.
+
+| Board | Shows |
+|---|---|
+| [Recipe list](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderList) | The Run view's list, with a draft marked on its recipe, and "New recipe…" |
+| [The draft](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderEditor) | The spine with nothing selected |
+| [A step selected](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderSelected) | What it takes, on the card; the step editor in a drawer |
+| [Wiring an input](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderSource) | The picker of sources, each fitting or not and why |
+| [Adding a step](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderAdd) | The block picker: what fits at that point first |
+| [A check fails](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderFailing) | Its path lit, a note on the card at fault, the checks in the drawer |
+| [Wrong wiring](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderWiring) | The problems on their cards; the checks have not run |
+| [A path chosen](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPath) | The path chooser, with how many paths each choice stands for |
+| [Values](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderFlow) | The lane switched from failure paths to values |
+| [Ten steps](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderHandlers) | A gate, and a failure path that six steps share |
+| [For each](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderForEach) | A gate and two steps that run for each item |
+| [Read-only](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderReadOnly) | A recipe the spine cannot draw, with the reason |
+| [A phone](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPhone) | One column; a step opens as a sheet |
+| [Changes](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderChanges) | What changed since the published version, on the cards |
+| [Publishing](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderPublish) | The same marks, and the drawer that confirms |
+| [Details](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderDetails) | Title, description, inputs, the checks declared, versions |
+
 
 ## What the list editor can draw
 
@@ -16,17 +36,20 @@ The editor draws exactly that: the main path as a list, each failure path as a n
 
 ## The editor's screen
 
-- **A bar:** the breadcrumb, when the draft was last saved and what it is based on, "Discard draft" and "Publish". When the draft does not hold, Publish is unavailable and the bar says why.
-- **Three tabs:** Steps, Data flow, and Details (title, description, the recipe's inputs and the checks it declares).
-- **Steps, on the left:** the list. A row is the step, its block, and what it touches, as on the recipe's page in M3. A step's failure target shows under it only when it is not the default; a gate always shows where a denial goes. That row and the step editor's "If it fails" are two views of one edge in the draft, and both send `PickedFailureTarget`. Steps are numbered in order down the whole list. Rows are moved by dragging (the kit's `SortableList`) or from the keyboard.
-- **The step editor, on the right:** the step's id, its block, one field per input, for-each, and where a failure leads. An input's field opens a picker of everything that could feed it at that point, grouped by where it comes from, each marked as fitting or not and why not.
-- **Checks, along the bottom:** always in view. It lists what fails first, then what holds.
+- **A bar:** the breadcrumb, when the draft was last saved and what it is based on, the checks as a button ("7 checks hold", "2 checks fail", "2 wiring problems · checks not run"), "Discard draft" and "Publish". When the draft does not hold, Publish is unavailable.
+- **Two tabs:** Steps, and Details (title, description, the recipe's inputs, the checks it declares and those that are always on, and its versions).
+- **Steps is the spine.** Step cards on one line, numbered down the whole recipe. A card has the step's name, its description, its block and what it touches. `finally` is below the ending, under a divider that says it always runs.
+- **The lane, to the right of the cards,** has one of two things. Failure paths: steps that take the default share one dashed line to one ending; a step's own edge, a gate's denial and a shared failure path are drawn, and every path ends at a terminal. Or values: one column a value, with a line from the step that gives it to the last that takes it.
+- **Selecting a card** lists what it takes on the card, marks the cards that make those values, and opens the step editor in a drawer: the step's id, its block, one field per input, for-each, and where a failure leads. An input's field opens a picker of everything that could feed it at that point, each marked as fitting or not and why not. The card's edge in the lane and the drawer's "If it fails" are two views of one edge in the draft, and both send `PickedFailureTarget`.
+- **"+ Add a step"** opens a picker of blocks: those whose every required input can be fed at that point first, then the rest with what is missing.
+- **The checks open in the same drawer.** What fails comes first, then what holds. A failing check's note is on the card at fault, and "Show path" lights its path on the cards.
+- **Publishing** marks the changes on the cards and opens the drawer with the changes, the checks, what a run now touches, and the confirmation.
 
 ## Checks: where each kind of failure shows
 
-The validator runs in stages, and a later stage runs only when the earlier ones passed. The panel says so: with a wiring problem it shows "the 7 checks have not run", not seven green marks.
+The validator runs in stages, and a later stage runs only when the earlier ones passed. The checks say so, in the bar and in the drawer: with a wiring problem it shows "the 7 checks have not run", not seven green marks.
 
-| `ValidationFailure` | In the panel | In the step list |
+| `ValidationFailure` | In the checks drawer | On the spine |
 |---|---|---|
 | `Structure` | One row per error, with its place | The step or the input it names is marked; "Go to" selects it |
 | `Size` | One row: how many steps, or edges into one step, against the cap | The step with too many edges into it |
@@ -390,5 +413,8 @@ Two tests ran in the scratchpad against the real `restore-drill` recipe and the 
 ## Not settled here
 
 - **What a gate approves is not tied to what it showed.** `gate.approveDestruction` takes `stacks` and `orphans` and gives `approvedStacks` and `approvedOrphans`. Nothing in a block's declaration says which output answers which input, and the engine's `approve` checks only the outputs' names and types. So an approval sent to the API can name a stack the gate never showed, and `DestroysOnlyApproved`, which reads the recipe and not the values, still holds. This is a safety rule first and a display need second. M3's Part A settles it: the gate's declaration says which input each output is drawn from, the engine refuses an approval whose values are not all among that input's, and the gate panel reads the same field.
-- **Details tab:** editing the recipe's inputs and the checks it declares is not drawn. Removing a declared check is a real weakening of that recipe, so the publish dialog names every check removed since the last version.
+- **Details tab:** drawn on 2026-11-29 ([Details](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#artboard-BuilderDetails)); its Messages are not written. Removing a declared check is a real weakening of that recipe, so the publish dialog names every check removed since the last version.
 - **Who may publish.** Anyone who is signed in, since roles are not decided ([decision 0006](../decisions/0006-auth.md)). The version records who.
+- **What a check would say of a source, in an input's picker.** A block placed on the spine has inputs that are not set, so no invariant can run on it; the verdict depends on what each input is given. Marking a source with the checks it would fail means validating the draft once for each source that fits. For M4's Part A, with a cap on how many are tried.
+- **Reordering on the spine,** by dragging and from the keyboard: a card has a grip and nothing more is drawn.
+- **A draft of a recipe whose blocks are not built:** whether it can be published.
