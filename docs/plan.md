@@ -16,7 +16,7 @@ Milestones are named M0, M1, … and worked in parts, one session each, starting
 | M1 | Core | Done 2026-11-23 ([spec](milestones/m1.md)) |
 | M2 | Engine and the restore drill | Done 2026-11-26 ([spec](milestones/m2.md)) |
 | Design | The UI design session | Done 2026-11-29 ([spec](milestones/design.md)) |
-| M3 | Run UI | Active: Part A next ([below](#active-milestone-m3-run-ui)) |
+| M3 | Run UI | Active: Part B next ([below](#active-milestone-m3-run-ui)) |
 | M4 | Builder, list view | Not started |
 | M5 | Recipe 2: environment cleanup | Not started |
 | M6 | Recipe 3: gradual release | Not started |
@@ -26,21 +26,45 @@ Milestones are named M0, M1, … and worked in parts, one session each, starting
 
 ## Active milestone: M3, run UI
 
-Opened 2026-11-29, after the design session closed. Its parts are set by Part A. The acceptance criteria are under [M3: run UI](#m3-run-ui) below; the spec will be `docs/milestones/m3.md`, which Part A writes.
+Opened 2026-11-29, after the design session closed. Seven parts. The acceptance criteria are under [M3: run UI](#m3-run-ui) below; the spec is [milestones/m3.md](milestones/m3.md).
 
 **Why:** the engine runs recipes and nobody can watch it do so, or approve a gate, without calling the API by hand. The screens, their Components and what the engine must add for them are designed ([decision 0013](decisions/0013-ui-architecture-and-visual-system.md), [the design spec](milestones/design.md)).
 
-**What it sets up:** `apps/web` on Effect UI, served by the engine's Worker; the API additions the screens need, with their Schemas in `packages/core`; the run list, a run's page with its gate, a recipe's page as a read-only spine, and starting a run.
+**What it sets up:** `apps/web` on Effect UI, served by the engine's Worker as its static assets with the Worker's code run first; the API under `/api`, with its Schemas in `packages/core`; the index recording a wait, who started a run and an acknowledgment; the run list, a run's page with its gate, a recipe's page as a read-only spine, and starting a run ([the spec's design](milestones/m3.md#design)).
 
-**Left out:** editing a recipe, drafts and publishing (M4).
+**Left out:** editing a recipe, drafts and publishing (M4). A path played with a moving dot, a picture of each recipe generated into the repository, and how long a step usually takes ([decisions 11 to 13](milestones/m3.md#decisions-made-in-this-spec)).
 
 **Split into parts,** one session each:
 
-- **Part A: research and spec.** Effect UI at its newest snapshot in `apps/web`, how the Worker serves the built UI, the items the design session left for this part ([below](#m3-run-ui)), and the later parts with their groups. Closes A1.
+- **Part A: research and spec.** Effect UI at its newest snapshot, the timeline against the real validator, the Router, a build with core in the bundle, how the Worker serves the UI, and the items the design session left. Closes A1.
+- **Part B: core's additions.** The API's Schemas, `by` on `RunStarted`, `progressOf`, the `Records` effect, a gate's `draws`, and each path's view exported. Closes B1 to B4.
+- **Part C: the engine.** The index's second migration and the workflow's writes to it, the API under `/api` with the new routes, and the Worker serving a placeholder UI. Closes C1 to C3. *It runs the integration suite, which deploys a stage and destroys it.*
+- **Part D: the app's frame and the run list.** Effect UI in `apps/web`, the tokens, fonts and icons, the shell, the routes, and the run list. Closes D1 to D3. *The owner reviews the screens.*
+- **Part E: a run's page.** The timeline and the inspector, the gate, the cancel and the acknowledgment, the event log and the resources. Closes E1 to E3. *The owner reviews the screens.*
+- **Part F: recipes and starting a run.** The spine and a recipe's page, the recipe list, the start panel, and a phone's layouts. Closes F1 to F3. *The owner reviews three new boards and the screens.*
+- **Part G: close.** The criteria on a deployed stage, and the close. Closes G1 and G2. *The owner redeploys `staging` and `production`.*
 
 **Done when:**
 
-- [ ] **A1. The spec is written,** with its findings, decisions flagged for the owner, and the later parts with their groups added here.
+- [x] **A1. The spec is written,** with its findings, decisions flagged for the owner, and the later parts with their groups added here. *2026-11-30. [milestones/m3.md](milestones/m3.md). Effect UI was installed at snapshot `7c0728e` in the scratchpad, 89 commits after the design session's, and its `AGENTS.md` and routing examples read. Four things were run there, on copies of `packages/core`, `packages/blocks` and `packages/recipes`. **The timeline:** a `progressOf` added to the copy of core (what `followsRecipe` already works out for an unfinished log) and a pure `timelineOf` over it and the validator's paths; 8 tests passed under Vitest 5.1.2, among them every path of four recipe files (27, 24, 66 and 33) played to its end and checked at each of 2,496 prefixes of their logs, and a gate's preview for both answers. Three faults of the first cut were found by those tests and are in the spec. **The Router:** three Plays on `Router.memory` passed: a run's timeline following a growing log on the test clock, the start panel kept in `?start` on whatever page is open with Back closing it, and the not-found page. **A build:** `effect-tsgo tsc` gave no error (23 warnings, all experimental or unstable APIs to allow by name) and `vite build`, with no plugin, bundled core into 409 kB, 138 kB gzipped. **Serving:** a Worker with the build as its `assets` and `runWorkerFirst: true`, under `alchemy dev`: with no identity every path answered the Worker's 403, the bundle's own file included; with one, files, app addresses and `/api` each answered as they should. A deploy of that Worker was not permitted in the session, so nothing was created on Cloudflare and the deployed proof is check C3. Alchemy's build resource was read and not run (decision 4). The spec has 20 decisions. Six were put to the owner in the session: 8 to 10 were accepted (a gate's `draws` with the engine refusing a value that was not shown, no block's version moving, and `packages/spine`), the first two with additions from a planning conversation that were held against the code; 11 to 13 are recommendations the owner asked for and may overturn. `bun run deps` shows fourteen dependencies behind; none was moved, and the upgrade pass is due on 2026-12-03. No product code changed; `bun run check` passes (1,156 tests).*
+- [ ] **B1. The API's Schemas are in core and `RunStarted` can say who started a run:** each Schema decodes a fixed document with unknown fields rejected, the engine imports them with its tests unchanged, and a log written before the change still decodes.
+- [ ] **B2. Core says how far a log is along its recipe:** `progressOf` and `followsRecipe` share one implementation, and at every prefix of every path's log it gives a prefix of the path the run takes.
+- [ ] **B3. A block can declare that it writes its run's record and what a gate's outputs are drawn from, and `validate` returns each path's view:** every invariant test passes with no file under `invariants/` edited, validating each recipe gives what it gave before, held by a generated file and its test, and `followsRecipe` finds an approval of a value its gate was not shown.
+- [ ] **B4. Core's rails pass:** `bun run check` and `bun run mutate`, with the surviving mutants of the new code read.
+- [ ] **C1. The index knows what the lists need:** a run at a gate is `WaitingForApproval` with its time and is not once it moves on; runs are listed by a cursor that walks each once, counted by state, and acknowledged with a note.
+- [ ] **C2. The API is under `/api` with the routes the screens need,** each route and refusal tested, and an approval naming a value its gate was not shown is refused and leaves no event, while an approval of nothing is taken.
+- [ ] **C3. The Worker serves the UI behind its own check, on a deployed stage:** a stranger gets no file of the app; a caller with an identity gets the page at any app address, the bundle, a 404 for a missing file and the API; the integration suite passes.
+- [ ] **D1. The app runs:** Effect UI is a dependency at a pinned snapshot, the shell shows against a local engine, and `bun run check` passes with a Story, a Scene and a Play in it.
+- [ ] **D2. The run list is built and reviewed:** unfolding every fold gives back exactly the rows loaded, the list polls, and the owner has reviewed it against the board.
+- [ ] **D3. Every state, track, rejection reason and refusal has its words,** held by the type check.
+- [ ] **E1. A run's timeline is computed from its log by core's functions** and drawn on its time axis with the step inspector, and each of the nine states has a `Case`.
+- [ ] **E2. A gate can be approved or denied and a run canceled or acknowledged:** `Story.explore` closes on the gate and the cancel, an approval shows at once with the approver's identity, and a planted second send fails the search.
+- [ ] **E3. The event log and the Resources tab are built and reviewed:** the log follows its end until scrolled away, and a resource's line is left open exactly on the paths that leave something behind.
+- [ ] **F1. A recipe's page draws the spine:** every step of all seven recipes is placed once, every path ends at a terminal, the chooser's counts add up to the validator's paths, and a path can be stepped through.
+- [ ] **F2. A run can be started from the UI:** the panel is in the URL, Back closes it, an input of each type is parsed or refused beside its field, and Start lands on the run.
+- [ ] **F3. A phone's layouts and what was decided and not drawn are drawn and built,** and the owner has reviewed them.
+- [ ] **G1. The criteria are shown on a deployed stage:** the list updates as a run goes, a gate is approved in the browser with the approver recorded, and the UI's timeline for a deployed run is the path `followsRecipe` gives.
+- [ ] **G2. The milestone closes:** every rail passes, every criterion has its evidence, and this section moves to [milestones/m3.md](milestones/m3.md).
 
 ## M3: run UI
 
@@ -63,16 +87,15 @@ Accepted when:
 - The start panel as a full sheet on a phone (83).
 - The counts on a timeline's rows, on the phone's version of a waiting run (81).
 
-**For Part A to take, change or move elsewhere:**
+**What Part A did with what the design session left it** ([the spec's decisions](milestones/m3.md#decisions-made-in-this-spec)):
 
-- How the Worker takes the built UI as static assets with its own code run first, a build of `apps/web` with core in the bundle, and the Router: none was run in the design session's spike ([the spike](milestones/design.md#the-spike)).
-- The shape of the timeline's derived view, against the real `validate` and `decide` (check B3 left it).
-- A gate's declaration says which input each output is drawn from, and the engine refuses an approval whose values were not among those shown. Today `approve` checks only the outputs' names and types, so an approval sent to the API can name something the gate never showed ([the spec](milestones/design.md#found-while-building-part-c)).
-- Whether the record blocks' versions move when they declare `Records` (41).
-- Where the spine's layout function lives, and the script that generates each recipe's picture (78 and 79).
-- Whether M3 plays a path with a moving dot, and with which of the two outlines kept on the board's "Proposals" page (75, 82; [the proposals](milestones/design.md#more-from-the-references)). Stepping through is decided; playing is not.
-- Whether a recipe's cards say how long each step usually takes and how often it fails, and what that costs the index ([the review](milestones/design.md#more-from-the-references)).
-- The two routes the sketch lacks: counts of runs by state, and events after a `seq`.
+- The Worker's static assets, a build with core in the bundle, and the Router were run in the scratchpad (decisions 1 to 4 and 6).
+- The timeline's derived view is one of the validator's paths, with core saying how far the log has come (decision 5).
+- A gate's declaration says which input each output is drawn from, the engine refuses an approval of a value that was not shown, and `followsRecipe` checks it over histories: built in M3 (decision 8, accepted by the owner).
+- No block's version moves for `Records`, under a rule for when a declaration may change without one, held by a test (decision 9, accepted by the owner).
+- The spine's layout is `packages/spine` (decision 10, accepted by the owner); the script that writes each recipe's picture is under [Later](#later) (decision 11).
+- M3 steps through a path and does not play one; a recipe's cards carry no figures of how its steps have gone (decisions 12 and 13). Decisions 11 to 13 are recommendations the owner may overturn.
+- The two routes the sketch lacked are in [the spec's table](milestones/m3.md#the-api).
 
 ## M4: builder, list view
 
@@ -116,6 +139,9 @@ Accepted, for each recipe, when:
 - A history for each resource, and two runs of one recipe compared on one spine (the same review).
 - A recipe drafted from a description by an agent, for a person to review on the spine once the validator has checked it. After the API for agents.
 - Compact cards on the spine, for recipes of more than ten steps (design decision 76; drawn, and parked on the board's "Proposals" page).
+- Each recipe's spine generated into the repository as an SVG, with a test that fails when one is stale ([design decision 79](milestones/design.md#decisions-made-in-this-spec)). It needs a second way to draw the layout of `packages/spine`, and the README's picture above wants the same script ([M3 decision 11](milestones/m3.md#decisions-made-in-this-spec)).
+- A path played with a moving dot on a recipe's page (design decision 75; two outlines are kept on the board's "Proposals" page). M3 builds stepping through.
+- How long each step usually takes and how often it fails, on a recipe's cards: a table of figures written as each run is archived, and a backfill ([M3 decision 13](milestones/m3.md#decisions-made-in-this-spec)).
 - Recipe templates that other Alchemy users can adopt.
 - An MCP server over the engine API, so agents can list recipes, start runs and read events.
 - Capability limits per block, enforced by Effect's types and by Alchemy's typed permissions.

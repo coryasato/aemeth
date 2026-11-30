@@ -1,6 +1,6 @@
 # Versions
 
-Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. Upgraded in the first weekly pass on 2026-11-26, when Effect UI replaced Foldkit ([decision 0011](decisions/0011-effect-ui.md)). Use the latest release that satisfies every constraint here, pin exact versions (Effect UI to a commit), and update this file when anything changes. `bun run deps` lists what has moved; the weekly pass is [decision 0012](decisions/0012-keeping-dependencies-current.md).
+Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. Upgraded in the first weekly pass on 2026-11-26, when Effect UI replaced Foldkit, and Effect UI's snapshot verified again in M3 Part A on 2026-11-30 ([decision 0011](decisions/0011-effect-ui.md)). Use the latest release that satisfies every constraint here, pin exact versions (Effect UI to a commit), and update this file when anything changes. `bun run deps` lists what has moved; the weekly pass is [decision 0012](decisions/0012-keeping-dependencies-current.md).
 
 ## Verified
 
@@ -14,7 +14,7 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 | `@effect/sql-sqlite-node` | 4.1.6 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
 | `@cloudflare/workers-types` | 5.20261125.1 | The Workers runtime's global types, for `apps/engine` and `infra`. The same version the Alchemy provider brings in |
 | `@distilled.cloud/cloudflare` | 1.0.0-rc.20 | An Effect client for the Cloudflare REST API, a dependency of the provider. The integration suite lists and deletes D1 databases with it (`infra`, dev only); the D1 blocks use a client of Aemeth's own (M2 decision 36) |
-| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `ce02e79` (2026-11-28) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Peer: `effect ^4.1.4`; `@effect/ui-devtools/node` also needs `@effect/platform-node`. Verified in the scratchpad, not yet a dependency: `apps/web` adds it, at the newest snapshot then, when UI code starts. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)) |
+| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `7c0728e` (2026-11-30) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Peer: `effect ^4.1.4`; `@effect/ui-devtools/node` also needs `@effect/platform-node`. Verified in the scratchpad, not yet a dependency: `apps/web` adds it, at the newest snapshot then, when UI code starts. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)) |
 | `happy-dom` | 21.0.4 | For Effect UI's `ssr` tests only; Story, Scene and Play tests run in Node without it. Not yet a dependency |
 | `@effect/platform-cloudflare` | 4.1.6 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
 | `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.1.6 | |
@@ -26,7 +26,7 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 | `@cloudflare/oxlint-config` | 0.2.0 | Trial passed in M0 Part A, see [quality-rails.md](quality-rails.md) |
 | `oxfmt` | 0.80.0 | |
 | `vitest` | 5.1.2 | Runs on Node, not on the Bun runtime |
-| `vite` | 8.3.8 | Not pinned in any `package.json`: Vitest brings it in. 8.4.0 is out; `apps/web` pins the latest as a dependency of its own when UI code starts |
+| `vite` | 8.3.8 | Not pinned in any `package.json`: Vitest brings it in. 8.4.0 built the M3 spike with no plugin; `apps/web` pins the latest as a dependency of its own in M3 Part D |
 | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner` | 10.1.1 | Needs the `tsconfigFile` workaround, an explicit `plugins` entry, and to run from the repository root, see [milestones/m0.md](milestones/m0.md) |
 | `knip` | 6.48.0 | Parses with oxc, independent of TypeScript |
 | `lefthook` | 2.2.4 | |
@@ -164,8 +164,24 @@ Run in the scratchpad; details in [milestones/design.md](milestones/design.md). 
 - **`@effect/ui-kit` is unstyled:** no theme, tokens, CSS or icons.
 - **The local Bun is 1.4.5;** CI still pins 1.4.4, for the next upgrade pass.
 
+## Verified in M3 Part A (2026-11-30)
+
+Run in the scratchpad; details in [milestones/m3.md](milestones/m3.md). No dependency of the workspace changed.
+
+- **Effect UI at snapshot `7c0728e`,** 89 commits after `ce02e79`, installs beside `effect` 4.1.6 with no peer warning, and the design session's Component, query and Command shapes still compile. `d7cbd63` had a snapshot by the end of the session.
+- **`Route.union` has no search shared by its routes:** a field every page reads is declared on each route. A bare `?start` decodes as the empty string and prints as `?start=`.
+- **`Router.memory({ routes, url })` is the Router of a Play,** with `Router.props(AppRoute)` for the root's first route. `Router.patchSearch` replaces the history entry unless given `{ history: "push" }`.
+- **A Play's locators are `Locator.text` (`@effect/ui/testing`) and `HtmlLocator.role`,** and its expectations `toExist`, `toBeAbsent` and `toHaveText`. There is no `HtmlLocator.text` and no `toBeVisible`.
+- **`vite build` 8.4.0 with no plugin and no configuration** bundles an Effect UI app with `packages/core` in it: 409 kB, 138 kB gzipped, for a spike of one page.
+- **`apps/web` needs `effect/http` allowed as unstable,** beside `effect/reactivity` and `@effect/ui`: its HTTP client is `effect/http`.
+- **A Worker's `assets` takes `runWorkerFirst: true` and `notFoundHandling: "single-page-application"`** in the class form the engine uses, and the Worker reads the `ASSETS` binding from `Cloudflare.WorkerEnvironment`; the provider has no typed client for it. Under `alchemy dev` every request reached the Worker's code first, a file's own path included. Through the binding, a path that is no file answers `index.html` with 200, a missing file under `/assets/` too, and `/index.html` answers a 307 to `/`.
+- **`alchemy deploy --no-input` changes nothing without `--yes`.**
+- **Alchemy has a `Command.Build` resource** (`alchemy/Command/Build.ts`): it runs a build and returns its output folder with a hash, which a Worker's `assets` accepts. Read, not run.
+
 ## Not yet verified
 
+- A Worker's `assets` with its own code first, on Cloudflare itself: run under `alchemy dev` only in M3 Part A. Check C3 of M3.
+- Alchemy's `Command.Build` feeding a Worker's `assets`, in M3 Part C.
 - PlanetScale Postgres branching, before the Postgres variant of recipe 4.
 - D1's point-in-time restore to a bookmark, which recipe 4's revert step assumes, before M7. Read in M2 Part A: it restores in place through REST or Wrangler, for 30 days on Workers Paid.
 - Production's data kept on destroy, in M2 Part E.
