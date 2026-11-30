@@ -103,8 +103,10 @@ const viewOfBlock = (
 ): EntryView => ({
   entry,
   block,
+  // `Records` names no input: the run's record is no resource of the recipe's, so it is no
+  // touch, as `Creates` is none.
   touches: block.effects.flatMap((effect) =>
-    effect._tag === "Creates"
+    effect._tag === "Creates" || effect._tag === "Records"
       ? []
       : [{ effect: effect._tag, input: effect.input, origin: origin(effect.input) }],
   ),

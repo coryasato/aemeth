@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect";
+import { Option, Result, Schema } from "effect";
 import type { BlockSpec } from "../BlockSpec";
 import type { DataType } from "../DataType";
 import { namesOf } from "../ids";
@@ -6,6 +6,7 @@ import type { Recipe } from "../Recipe";
 import type { Decision, RunEvent, RunState, Work } from "../run/index";
 import {
   decide,
+  inputsOf,
   notStarted,
   RunEvent as RunEventSchema,
   sizeOf,
@@ -14,8 +15,9 @@ import {
 } from "../run/index";
 import type { Path, ResolvedStep, ValidRecipe } from "../validate/index";
 import { limits } from "../validate/model";
-import { enumeratePaths, toPath } from "../validate/paths";
+import { enumeratePaths } from "../validate/paths";
 import { checkStructure } from "../validate/structure";
+import { viewOf } from "../validate/view";
 import type { Json, Parts } from "./build";
 
 // A run played in memory, for the property test of `decide` (M2 B2): the player does what
@@ -37,11 +39,11 @@ export const planOf = (
   blocks: ReadonlyArray<BlockSpec>,
   cap = limits.paths,
 ): ValidRecipe => {
-  let made: Pick<ValidRecipe, "resolved" | "paths"> | undefined;
+  let made: Pick<ValidRecipe, "resolved" | "paths" | "views"> | undefined;
   const make = () => {
     const resolved = Result.getOrThrow(checkStructure(recipe, blocks));
-    const paths = Result.getOrThrow(enumeratePaths(resolved, cap));
-    return { resolved, paths: paths.map(toPath) };
+    const views = Result.getOrThrow(enumeratePaths(resolved, cap)).map(viewOf);
+    return { resolved, paths: views.map((view) => view.path), views };
   };
   const plan = () => (made ??= make());
   return {
@@ -51,6 +53,9 @@ export const planOf = (
     },
     get paths() {
       return plan().paths;
+    },
+    get views() {
+      return plan().views;
     },
   };
 };
@@ -100,6 +105,8 @@ export type Script = {
   readonly length: number;
   readonly step: (phase: "Main" | "Finally", at: Place) => WorkOutcome;
   readonly gate: (step: string) => GateOutcome;
+  /** What an approval takes of the values a gate showed for one of its lists: any part of them. */
+  readonly approve: (step: string, shown: ReadonlyArray<Json>) => ReadonlyArray<Json>;
   readonly undo: (at: Place) => WorkOutcome;
   /**
    * Whether a cancel is requested here: before what `decide` has just said is done, or, for work,
@@ -135,6 +142,11 @@ const keyOf = (step: ResolvedStep, phase: string, work: Work): string =>
     : `${runId}:${step.step.id}:${phase}:${work.item}`;
 const outputsOf = (block: BlockSpec, length: number): Parts =>
   Object.fromEntries(namesOf(block.outputs).map(([name, type]) => [name, exampleOf(type, length)]));
+
+/** The items of a value that is a list, as the written form of a document; none of any other. */
+const listOf = (value: unknown): ReadonlyArray<Json> =>
+  // What the log holds is JSON: it was decoded as an event's inputs or outputs.
+  Array.isArray(value) ? (value as ReadonlyArray<Json>) : [];
 
 const failure = (outcome: WorkOutcome, attempt: number) => ({
   error,
@@ -226,7 +238,18 @@ export const play = (
         if (outcome === "CancelledWaiting") {
           cancel();
         } else if (outcome === "Approved") {
-          const outputs = outputsOf(decision.step.block, script.length);
+          // A list the gate draws is a part of what it was shown (M3 decision 8); anything else
+          // it gives out is the approver's own.
+          const shown = inputsOf(valid.resolved, decision.step, values, undefined);
+          const outputs = {
+            ...outputsOf(decision.step.block, script.length),
+            ...Object.fromEntries(
+              namesOf(decision.step.block.draws).map(([output, input]) => [
+                output,
+                script.approve(step, listOf(Option.getOrUndefined(shown[input] ?? Option.none()))),
+              ]),
+            ),
+          };
           append({ _tag: "ApprovalGranted", step, attempt: 1, by, outputs });
         } else {
           append({ _tag: "ApprovalDenied", step, attempt: 1, by });
@@ -310,6 +333,8 @@ export const scriptOf = (valid: ValidRecipe, path: Path): Script => {
       const outcome = outcomeOf("Main", step);
       return outcome === "Denied" || outcome === "CancelledWaiting" ? outcome : "Approved";
     },
+    // Everything shown, so that a for-each over what was approved has its five items.
+    approve: (_, shown) => shown,
     undo: undoing,
     cancel:
       path.main.result === "Cancelled"
@@ -339,8 +364,8 @@ export const scriptOf = (valid: ValidRecipe, path: Path): Script => {
 
 /**
  * A script from a list of numbers: lists of zero to six items, work that succeeds six times in
- * ten and otherwise fails, for good or not, gates that are mostly approved, and at most one
- * cancel, before a decision or while work is in flight.
+ * ten and otherwise fails, for good or not, gates that are mostly approved, each with a part of
+ * what it showed, and at most one cancel, before a decision or while work is in flight.
  */
 export const scriptFrom = (valid: ValidRecipe, next: (choices: number) => number): Script => {
   const length = next(7);
@@ -357,6 +382,11 @@ export const scriptFrom = (valid: ValidRecipe, next: (choices: number) => number
     gate: () => {
       const pick = next(10);
       return pick < 6 ? "Approved" : pick < 9 ? "Denied" : "CancelledWaiting";
+    },
+    // One time in four nothing, one in four everything, otherwise each value one time in two.
+    approve: (_, shown) => {
+      const pick = next(4);
+      return shown.filter(() => pick === 1 || (pick > 1 && next(2) === 0));
     },
     undo: work,
     cancel: ({ decision, inFlight, turn }) =>

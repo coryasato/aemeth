@@ -19,6 +19,7 @@ Most code in this repository is written by coding agents, so correctness has to 
 | Git hooks | lefthook | Lint, format, types on commit |
 | CI | GitHub Actions | All of the above on every push |
 | Engine decisions | `decide` played against scripted outcomes over generated recipes and over the six recipe files, each log checked by `transition` and by `followsRecipe` against the validator's paths | `packages/core`, `packages/recipes` |
+| Recipes' results | What validating each recipe file gives, every path or the failure, kept as a generated file that a test holds: a block's declaration cannot move a result unseen (M3 decision 9) | `packages/recipes`, `packages/blocks` |
 | Block services | A block's code is typed to need exactly the services it lists; a use of another is kept in a test as an expected compile error, and at run time the engine withholds it | `packages/blocks`, `apps/engine` |
 | Integration | A temporary Alchemy stack per pull request, destroyed afterward: `bun run test:integration` deploys a stage, drives the deployed engine over HTTP through Access, and destroys the stage | `apps/engine`, `infra` |
 | Archive | A finished run has one object in the archive, its whole log, which replays through `transition` to the state the index records; checked at the end of every engine test, and on the deployed stage | `apps/engine` |
@@ -72,6 +73,14 @@ Found in M2 Part C, on the deployed engine:
 - **A deployed test must be able to tell the engine's "no" from the platform's.** Alchemy's `executeWhenReady` retries every 404 as a cold start, and the engine answers 404 for a run it does not know: the suite hung for six minutes. The suite waits for the stage once, then retries nothing but the one answer that means "Access is not in front yet".
 - **Let the thing under test say how often it ran.** The fake block counts its executions in the run's secrets and returns the count, so "the step ran twice and the log shows one attempt" is read off the log, with no second channel.
 - **Do not trust a propagation delay to be over.** Access was seen missing in front of the Worker seconds after a stage was created and again after a redeploy. The engine refuses a request with no identity by itself, and the suite checks that a stranger is never served either way.
+
+Found in M3 Part B, on `progressOf` and the gate's rule:
+
+- **Two functions over one walk cannot judge each other.** `followsRecipe` and `progressOf` share an implementation so that they cannot disagree, which also means neither is the other's second opinion. The check of `progressOf` reads the events alone: which entries have begun, and whether anything starts again for one that was called over.
+- **Check every prefix, not only the whole.** Both faults of the spike's `progressOf` were about a log that had not ended: an empty one, and one between two undos. A test of finished runs passes with either.
+- **Count a rare case by the run, not by the prefix.** A situation that lasts for many prefixes of one log looked common, 12 to 28 times, and came up in 0 to 3 runs of 600. Cases that rare are written out by hand, and the coverage test asks only for those a property reaches often.
+- **Add to a generator without spending its numbers.** Every other generated gate now approves a part of a list, chosen by the gate's place and not by a pick, so the graphs the other property tests are counted over did not move. The script does spend numbers on what to approve, and the rarest counted case went from fifteen to twenty in 1,500 runs to ten to twenty-eight.
+- **A generated file is a rail when a test holds it.** `packages/recipes/recipe.results.json` is what validating each recipe file gives. A change to a block's declaration that moves a result fails its test, and the diff is where it is read (M3 decision 9).
 
 ## Invariants
 

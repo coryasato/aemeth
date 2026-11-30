@@ -37,6 +37,7 @@ export const optional = (type: Json) => ({ _tag: "Optional", type });
 export const reads = (input: string) => ({ _tag: "Reads", input });
 export const writes = (input: string) => ({ _tag: "Writes", input });
 export const destroys = (input: string) => ({ _tag: "Destroys", input });
+export const records = { _tag: "Records" };
 export const creates = (output: string, lifetime: string) => ({
   _tag: "Creates",
   output,
@@ -64,6 +65,7 @@ export const block = (id: string, parts: Parts = {}): BlockSpec =>
     outputs: {},
     effects: [],
     undo: { _tag: "NothingToUndo" },
+    draws: {},
     rerun: "SafeWithIdempotencyKey",
     ...parts,
   });

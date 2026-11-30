@@ -46,6 +46,7 @@ const catalog = [
     kind: "Gate",
     inputs: { items: required(list(database)) },
     outputs: { approved: list(database), one: database },
+    draws: { approved: "items" },
   }),
   block("t.list", { outputs: { found: list(database) } }),
   block("t.open", { outputs: { database, spare: database } }),

@@ -52,6 +52,7 @@ const createCopy = {
       label: { _tag: "FromInput", name: "label" },
     },
   },
+  draws: {},
   rerun: "SafeWithIdempotencyKey",
 };
 
@@ -64,6 +65,7 @@ const check = {
   outputs: {},
   effects: [{ _tag: "Reads", input: "database" }],
   undo: { _tag: "NothingToUndo" },
+  draws: {},
   rerun: "SafeWithIdempotencyKey",
 };
 
@@ -230,6 +232,139 @@ describe("blockSpecProblems", () => {
 
   it("lets a gate read what it shows", () => {
     expect(problems({ ...check, kind: "Gate" })).toEqual([]);
+  });
+
+  describe("Records", () => {
+    const records = { _tag: "Records" };
+    const noUndo = { _tag: "NoUndo", reason: "A run's record is kept." };
+
+    it("names no input, and is a change: a block that records cannot claim NothingToUndo", () => {
+      expect(problems({ ...check, effects: [records], undo: noUndo })).toEqual([]);
+      expect(problems({ ...check, effects: [records] })).toEqual([
+        { _tag: "NothingToUndoButChanges", effect: records },
+      ]);
+      // With no input and no output at all, it still names nothing unknown.
+      expect(
+        problems({ ...check, inputs: {}, outputs: {}, effects: [records], undo: noUndo }),
+      ).toEqual([]);
+    });
+
+    it("is not for a gate", () => {
+      expect(problems({ ...gate, effects: [records] })).toEqual([
+        { _tag: "NothingToUndoButChanges", effect: records },
+        { _tag: "GateChanges", effect: records },
+      ]);
+    });
+
+    it("has no field of its own", () => {
+      expect(accepts({ ...check, effects: [{ _tag: "Records", input: "database" }] })).toBe(false);
+    });
+  });
+
+  describe("draws", () => {
+    const stacks = { _tag: "List", item: { _tag: "Resource", kind: "alchemy.stack" } };
+    const choosing = {
+      ...gate,
+      inputs: {
+        stacks: { _tag: "Required", type: stacks },
+        maybe: { _tag: "Optional", type: stacks },
+        names: { _tag: "Required", type: { _tag: "List", item: { _tag: "Text" } } },
+        one: { _tag: "Required", type: { _tag: "Resource", kind: "alchemy.stack" } },
+      },
+      outputs: { approved: stacks, also: stacks, note: { _tag: "Text" } },
+      draws: { approved: "stacks", also: "maybe" },
+    };
+
+    it("lets a gate draw each list it gives out from an input that is a list of the same type", () => {
+      expect(problems(choosing)).toEqual([]);
+      // Two outputs may be drawn from one input, and a gate with no list to give draws nothing.
+      expect(problems({ ...choosing, draws: { approved: "stacks", also: "stacks" } })).toEqual([]);
+      expect(problems({ ...gate, outputs: { note: { _tag: "Text" } } })).toEqual([]);
+    });
+
+    it("reports a gate that gives out a list and does not say what it is drawn from", () => {
+      expect(problems({ ...choosing, draws: { approved: "stacks" } })).toEqual([
+        { _tag: "GateListNotDrawn", output: "also" },
+      ]);
+      expect(problems({ ...choosing, draws: {} })).toEqual([
+        { _tag: "GateListNotDrawn", output: "approved" },
+        { _tag: "GateListNotDrawn", output: "also" },
+      ]);
+      // A list inside a struct cannot be drawn, so a gate may not give one out, at any depth.
+      const inside = { _tag: "Struct", fields: { items: stacks, why: { _tag: "Text" } } };
+      const deeper = { _tag: "Struct", fields: { inner: inside } };
+      expect(problems({ ...choosing, outputs: { ...choosing.outputs, choice: inside } })).toEqual([
+        { _tag: "GateListNotDrawn", output: "choice" },
+      ]);
+      expect(problems({ ...choosing, outputs: { ...choosing.outputs, choice: deeper } })).toEqual([
+        { _tag: "GateListNotDrawn", output: "choice" },
+      ]);
+      expect(
+        problems({
+          ...choosing,
+          outputs: { ...choosing.outputs, choice: inside },
+          draws: { ...choosing.draws, choice: "stacks" },
+        }),
+      ).toEqual([{ _tag: "DrawsDoNotFit", output: "choice", input: "stacks" }]);
+      // A struct with no list in it is the approver's own.
+      const plain = { _tag: "Struct", fields: { why: { _tag: "Text" }, n: { _tag: "Integer" } } };
+      expect(problems({ ...choosing, outputs: { ...choosing.outputs, choice: plain } })).toEqual(
+        [],
+      );
+      // A block that is not a gate gives out lists as it likes.
+      expect(problems({ ...choosing, kind: "Check", draws: {} })).toEqual([]);
+    });
+
+    it("reports draws on a block that is not a gate", () => {
+      expect(problems({ ...choosing, kind: "Action" })).toEqual([
+        { _tag: "DrawsButNotGate", output: "approved" },
+        { _tag: "DrawsButNotGate", output: "also" },
+      ]);
+    });
+
+    it("reports an output or an input the block does not declare", () => {
+      expect(
+        problems({
+          ...choosing,
+          draws: { ...choosing.draws, nothing: "stacks", toString: "stacks" },
+        }),
+      ).toEqual([
+        { _tag: "DrawsUnknownOutput", output: "nothing" },
+        { _tag: "DrawsUnknownOutput", output: "toString" },
+      ]);
+      expect(problems({ ...choosing, draws: { approved: "nothing", also: "valueOf" } })).toEqual([
+        { _tag: "DrawsFromUnknownInput", output: "approved", input: "nothing" },
+        { _tag: "DrawsFromUnknownInput", output: "also", input: "valueOf" },
+      ]);
+      // A name on the other side is not a name on this one.
+      expect(problems({ ...choosing, draws: { approved: "also", also: "stacks" } })).toEqual([
+        { _tag: "DrawsFromUnknownInput", output: "approved", input: "also" },
+      ]);
+    });
+
+    it("reports an output and an input that are not lists of one type", () => {
+      expect(problems({ ...choosing, draws: { approved: "names", also: "one" } })).toEqual([
+        { _tag: "DrawsDoNotFit", output: "approved", input: "names" },
+        { _tag: "DrawsDoNotFit", output: "also", input: "one" },
+      ]);
+      // Something that is not a list is the approver's own, and is drawn from nothing.
+      expect(
+        problems({
+          ...choosing,
+          inputs: { ...choosing.inputs, text: { _tag: "Required", type: { _tag: "Text" } } },
+          draws: { ...choosing.draws, note: "text" },
+        }),
+      ).toEqual([{ _tag: "DrawsDoNotFit", output: "note", input: "text" }]);
+    });
+
+    it("is a record from an output's name to an input's, and is always written", () => {
+      expect(accepts(choosing)).toBe(true);
+      expect(accepts({ ...choosing, draws: undefined })).toBe(false);
+      expect(accepts({ ...choosing, draws: { approved: 1 } })).toBe(false);
+      expect(accepts({ ...choosing, draws: { approved: "Not A Name" } })).toBe(false);
+      expect(accepts({ ...choosing, draws: { "Not A Name": "stacks" } })).toBe(false);
+      expect(accepts({ ...choosing, draws: ["stacks"] })).toBe(false);
+    });
   });
 
   it("reports every problem, in the order of the effects", () => {

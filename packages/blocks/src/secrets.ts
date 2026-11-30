@@ -28,6 +28,7 @@ export const secrets: ReadonlyArray<Declaration> = [
     outputs: { credential },
     effects: [reads("issuer"), creates("credential", "Durable")],
     undo: undoWith("secrets.revokeCredential", 1, { credential: fromOutput("credential") }),
+    draws: {},
     rerun,
   },
   {
@@ -46,6 +47,7 @@ export const secrets: ReadonlyArray<Declaration> = [
       consumer: fromInput("consumer"),
       previous: fromInput("previous"),
     }),
+    draws: {},
     rerun,
   },
   {
@@ -59,6 +61,7 @@ export const secrets: ReadonlyArray<Declaration> = [
     undo: noUndo(
       "Restoring is the way back. Undoing it would redeploy the credential being withdrawn.",
     ),
+    draws: {},
     rerun,
   },
   {
@@ -70,6 +73,7 @@ export const secrets: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [reads("consumer"), reads("credential")],
     undo: nothingToUndo,
+    draws: {},
     rerun,
   },
   {
@@ -81,6 +85,7 @@ export const secrets: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [destroys("credential")],
     undo: noUndo("A revoked credential cannot be made valid again."),
+    draws: {},
     rerun,
   },
 ];

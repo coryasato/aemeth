@@ -37,7 +37,9 @@ const events: ReadonlyArray<Parts> = [
       dryRun: false,
       plan: { name: "release", steps: ["shift", "check"] },
     },
+    by,
   },
+  // As every log was written before `by` (M3): no key at all.
   { _tag: "RunStarted", inputs: {} },
   { _tag: "StepStarted", phase: "Main", ...whole, idempotencyKey: "run-1:export:Forward" },
   { _tag: "StepStarted", phase: "Finally", ...item, idempotencyKey: "run-1:deploy:Forward:2" },
@@ -78,10 +80,11 @@ describe("RunEvent", () => {
   it.each(events)("needs every field of $_tag", (fact) => {
     const document: Parts = { ...envelope, ...fact };
     for (const field of Object.keys(document)) {
-      // `item` is the one field that may be absent: a step that is not a for-each has none.
+      // `item` may be absent: a step that is not a for-each has none. So may `by` on
+      // `RunStarted`, which logs written before M3 do not have.
       expect([field, accepts(RunEvent, without(document, field))]).toEqual([
         field,
-        field === "item",
+        field === "item" || (field === "by" && fact._tag === "RunStarted"),
       ]);
     }
     expect(accepts(RunEvent, { ...document, extra: 1 })).toBe(false);
@@ -128,6 +131,7 @@ describe("RunEvent", () => {
       { by: "" },
     ],
     ["a cancel by nobody", { ...envelope, _tag: "CancellationRequested" }, { by: "\n" }],
+    ["a run started by nobody", { ...envelope, _tag: "RunStarted", inputs: {} }, { by: " " }],
     [
       "a name longer than an identity",
       { ...envelope, _tag: "CancellationRequested" },

@@ -44,7 +44,12 @@ const db = (id: string) => ({ kind: "test.database", id });
 const catalog = [
   // Lists what there is to work on.
   block("t.list", { outputs: { found: list(database), note: text } }),
-  block("t.gate", { kind: "Gate", outputs: { approved: list(database) } }),
+  block("t.gate", {
+    kind: "Gate",
+    inputs: { offered: optional(list(database)) },
+    outputs: { approved: list(database) },
+    draws: { approved: "offered" },
+  }),
   // Copies one thing, and can take the copy back.
   block("t.copy", {
     inputs: { source: required(database), label: required(text), hint: optional(text) },

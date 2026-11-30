@@ -39,6 +39,13 @@ export const generatedCatalog: ReadonlyArray<BlockSpec> = [
   block("t.act"),
   block("t.check", { kind: "Check" }),
   block("t.gate", { kind: "Gate" }),
+  // A gate that approves a part of the list it is shown.
+  block("t.pick", {
+    kind: "Gate",
+    inputs: { offered: required(list(database)) },
+    outputs: { picked: list(database) },
+    draws: { picked: "offered" },
+  }),
   block("t.undoable", { undo: undoWith("t.act") }),
   block("t.each", {
     inputs: { thing: required(database) },
@@ -99,6 +106,8 @@ type GeneratedStep = {
   readonly id: string;
   readonly kind: Kind;
   readonly isGate: boolean;
+  /** A gate that approves a part of `things`: every other gate, by its place, so that no pick is spent on it. */
+  readonly picks: boolean;
   readonly isForEach: boolean;
   readonly hasUndo: boolean;
 };
@@ -113,11 +122,15 @@ const describe = (id: string, kind: Kind): GeneratedStep => ({
   id,
   kind,
   isGate: kind === "Gate",
+  picks: kind === "Gate" && Number(id.slice(1)) % 2 === 1,
   isForEach: kind === "Each" || kind === "EachPlain",
   hasUndo: kind === "Undoable" || kind === "Each",
 });
 
-const node = ({ id, isForEach, kind }: GeneratedStep, policy: number, made: string) => {
+const node = ({ id, isForEach, kind, picks }: GeneratedStep, policy: number, made: string) => {
+  if (picks) {
+    return step(id, "t.pick", { offered: fromRecipe("things") });
+  }
   if (isForEach) {
     return step(
       id,

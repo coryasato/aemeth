@@ -10,7 +10,8 @@ import type { RunEvent, Seq } from "./RunEvent";
 import type { RunState } from "./RunState";
 import { notStarted } from "./RunState";
 import { transition } from "./transition";
-import { sizeOf, valuesOf } from "./values";
+import { notAmongShown } from "./approval";
+import { inputsOf, sizeOf, valuesOf } from "./values";
 
 // `followsRecipe` is the check `transition` cannot make (M1 gap 28): that a log did what its
 // recipe says, step by step. It reads the log and the recipe and never calls `decide`, so the two
@@ -38,6 +39,8 @@ export const departures = [
   "UndoOutOfTurn",
   /** The run moved on with an undo still owed. */
   "UndoOwed",
+  /** A gate's approval holds a value the gate was not shown, or more often than it was shown. */
+  "ApprovedNotShown",
   /** A `finally` step that is not the next in the recipe's list. */
   "FinallyOutOfTurn",
   /** The run ended with a `finally` step still owed. */
@@ -78,18 +81,56 @@ const sameMain = (a: MainEnd, b: MainEnd): boolean =>
 
 /**
  * Whether a log follows its recipe: every step it started is the one the recipe leads to from
- * the outcomes before it, the main phase ended as the recipe says, every undo owed ran in
- * reverse order and no other, and every `finally` step ran in order. A log may stop anywhere: an
- * unfinished one follows its recipe so far.
+ * the outcomes before it, every approval holds only what its gate was shown (`notAmongShown`),
+ * the main phase ended as the recipe says, every undo owed ran in reverse order and no other, and
+ * every `finally` step ran in order. A log may stop anywhere: an unfinished one follows its
+ * recipe so far.
  *
  * Returns the path the run took, as the validator would write it, once the log is finished; a
  * for-each is one entry, and so is the undo of its items. Otherwise the first event that leaves
  * the recipe.
  */
 export const followsRecipe = (
+  valid: ValidRecipe,
+  log: ReadonlyArray<RunEvent>,
+): Result.Result<Option.Option<Path>, LeftRecipe> =>
+  Result.map(follow(valid, log), ({ path }) => path);
+
+/** What a run has begun and not ended: the step, the undo of a step, or the `finally` step it is on. */
+export type OpenEntry = { readonly phase: PathEntry["phase"]; readonly step: StepId };
+
+/**
+ * How far along its recipe a log is. `done` holds the entries that are over, as the validator
+ * writes them and in the order of the path the run is taking: whatever the run does next, they
+ * are the start of the path `followsRecipe` gives once it ends. `current` is the one entry begun
+ * and not over, and `main` how the main phase ended once it has.
+ *
+ * A for-each is one entry, over when every item it will run has ended, and so is the undo of its
+ * items. A step whose retry is still to come is `current`, not `done`.
+ */
+export type Progress = {
+  readonly done: ReadonlyArray<PathEntry>;
+  readonly current: Option.Option<OpenEntry>;
+  readonly main: Option.Option<MainEnd>;
+};
+
+/**
+ * Where a log stands on its recipe, finished or not, or the first event that leaves the recipe.
+ * It is `followsRecipe`'s own account of the log: one walk gives both, so they cannot disagree.
+ */
+export const progressOf = (
+  valid: ValidRecipe,
+  log: ReadonlyArray<RunEvent>,
+): Result.Result<Progress, LeftRecipe> =>
+  Result.map(follow(valid, log), ({ progress }) => progress);
+
+const follow = (
   { resolved }: ValidRecipe,
   log: ReadonlyArray<RunEvent>,
-): Result.Result<Option.Option<Path>, LeftRecipe> => {
+): Result.Result<
+  { readonly path: Option.Option<Path>; readonly progress: Progress },
+  LeftRecipe
+> => {
   const values = valuesOf(log);
   const size = (step: ResolvedStep): number => sizeOf(resolved, step, values);
 
@@ -400,7 +441,18 @@ export const followsRecipe = (
       }
       case "ApprovalGranted": {
         closed("Forward", event.step, undefined, "Approved");
-        return undefined;
+        // `transition` took the approval, so the gate is the step the run is on. What it was
+        // shown is in the log before it: a gate's inputs come from earlier outputs and from the
+        // run's inputs.
+        const gate = current?.step;
+        return gate !== undefined &&
+          notAmongShown(
+            gate.block.draws,
+            inputsOf(resolved, gate, values, undefined),
+            event.outputs,
+          ).length > 0
+          ? "ApprovedNotShown"
+          : undefined;
       }
       case "ApprovalDenied": {
         closed("Forward", event.step, undefined, "Denied");
@@ -446,16 +498,37 @@ export const followsRecipe = (
     state = accepted.success;
   }
 
+  const mainEntry = ({ outcome, step }: MainEntry): PathEntry => ({
+    phase: "Main",
+    step: step.step.id,
+    outcome,
+  });
   const main = mainEnd;
-  if (
-    main === undefined ||
-    state._tag === "NotStarted" ||
-    state._tag === "Running" ||
-    state._tag === "WaitingForApproval" ||
-    state._tag === "Compensating" ||
-    state._tag === "Finalizing"
-  ) {
-    return Result.succeed(Option.none());
+  if (state._tag === "NotStarted") {
+    // Nothing is known of a run that has not started, not even that a list is empty.
+    return Result.succeed({
+      path: Option.none(),
+      progress: { done: [], current: Option.none(), main: Option.none() },
+    });
+  }
+  if (main === undefined) {
+    // The main phase is on. A step with work left is the current one; otherwise everything up
+    // to the next step to begin is over, the for-eachs with nothing to run among it.
+    const to = next();
+    return Result.succeed({
+      path: Option.none(),
+      progress: {
+        done: (to?.passed ?? entries).map(mainEntry),
+        current:
+          to === undefined
+            ? Option.map(Option.fromUndefinedOr(current), ({ step }) => ({
+                phase: "Main",
+                step: step.step.id,
+              }))
+            : Option.none(),
+        main: Option.none(),
+      },
+    });
   }
 
   // The path as the validator writes it: a for-each with an undo has an undo entry however it
@@ -463,38 +536,77 @@ export const followsRecipe = (
   const cleanupOutcome = (kind: Kind, step: ResolvedStep): "Succeeded" | "Failed" =>
     statusesOf(kind, step).includes("Failed") ? "Failed" : "Succeeded";
   const undoRan = main.result === "Cancelled" || undoOf(main) === "Run";
-  const undos = undoRan
+  const undoSteps = undoRan
     ? entries
         .filter(
           ({ outcome, step }) =>
             Option.isSome(step.undo) && (outcome === "Succeeded" || isForEach(step)),
         )
         .toReversed()
-        .map(({ step }): PathEntry => ({
-          phase: "Undo",
-          step: step.step.id,
-          outcome: cleanupOutcome("Undo", step),
-        }))
+        .map(({ step }) => step)
     : [];
+  const undos = undoSteps.map((step): PathEntry => ({
+    phase: "Undo",
+    step: step.step.id,
+    outcome: cleanupOutcome("Undo", step),
+  }));
   const cleanups = resolved.finally.map((step): PathEntry => ({
     phase: "Finally",
     step: step.step.id,
     outcome: cleanupOutcome("Forward", step),
   }));
+  const mains = entries.map(mainEntry);
+
+  const finished =
+    state._tag === "Succeeded" ||
+    state._tag === "Failed" ||
+    state._tag === "Cancelled" ||
+    state._tag === "NeedsAttention";
+  if (!finished) {
+    // The undo of a step is over once every undo owed for it has been tried to its end. Undos
+    // run in the path's order, so those that are over are the ones before the first that is not.
+    const undoOver = (step: ResolvedStep): boolean =>
+      owed
+        .filter((due) => due.step.step.id === step.step.id)
+        .every((due) => {
+          const status = workOf("Undo", step.step.id, due.item)?.status;
+          return status === "Succeeded" || status === "Failed";
+        });
+    const firstOwed = undoSteps.findIndex((step) => !undoOver(step));
+    const undosOver = firstOwed === -1 ? undoSteps.length : firstOwed;
+    const undoing = undoSteps[undosOver];
+    const running = resolved.finally[cleanup];
+    // Once every undo is done and the `finally` step the run is on is over, the `finally` steps
+    // with nothing to run that come next are over too, as on the main path: nothing will ever
+    // start for them. Before the first one `cleanup` is -1 and none is running, which counts as
+    // over.
+    const cleanupsOver =
+      undosOver === undoSteps.length && cleanupOver(running) ? nextCleanup() : Math.max(cleanup, 0);
+    const open: Option.Option<OpenEntry> =
+      undoing !== undefined && statusesOf("Undo", undoing).length > 0
+        ? Option.some({ phase: "Undo", step: undoing.step.id })
+        : Option.map(
+            Option.filter(Option.fromUndefinedOr(running), (step) => !cleanupOver(step)),
+            (step) => ({ phase: "Finally", step: step.step.id }),
+          );
+    return Result.succeed({
+      path: Option.none(),
+      progress: {
+        done: [...mains, ...undos.slice(0, undosOver), ...cleanups.slice(0, cleanupsOver)],
+        current: open,
+        main: Option.some(main),
+      },
+    });
+  }
+
   const failed = [...undos, ...cleanups].some((entry) => entry.outcome === "Failed");
-  return Result.succeed(
-    Option.some({
-      entries: [
-        ...entries.map(({ outcome, step }): PathEntry => ({
-          phase: "Main",
-          step: step.step.id,
-          outcome,
-        })),
-        ...undos,
-        ...cleanups,
-      ],
-      main,
-      result: failed ? "NeedsAttention" : main.result,
-    }),
-  );
+  const path: Path = {
+    entries: [...mains, ...undos, ...cleanups],
+    main,
+    result: failed ? "NeedsAttention" : main.result,
+  };
+  return Result.succeed({
+    path: Option.some(path),
+    progress: { done: path.entries, current: Option.none(), main: Option.some(main) },
+  });
 };

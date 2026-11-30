@@ -1,18 +1,27 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Result, Schema } from "effect";
 import { limits, Recipe, validate, validateDocument } from "../index";
+import { enumeratePaths } from "./paths";
 import { checkStructure } from "./structure";
+import { viewOf } from "./view";
 import {
   block,
   chain,
+  creates,
   database,
+  destroys,
   edge,
+  fromOutput,
   fromRecipe,
+  fromStep,
   literal,
   noUndo,
+  reads,
   recipe,
+  records,
   required,
   step,
+  undoWith,
   writes,
 } from "../testing/build";
 
@@ -21,6 +30,33 @@ const catalog = [
   block("t.write", {
     inputs: { target: required(database) },
     effects: [writes("target")],
+    undo: noUndo,
+  }),
+];
+
+/** A catalog with a block that creates, one that writes, a gate, and blocks that record. */
+const viewCatalog = [
+  ...catalog,
+  block("t.gate", { kind: "Gate" }),
+  block("t.make", {
+    outputs: { database },
+    effects: [creates("database", "Durable")],
+    undo: undoWith("t.drop", { database: fromOutput("database") }),
+  }),
+  block("t.drop", {
+    inputs: { database: required(database) },
+    effects: [destroys("database")],
+    undo: noUndo,
+  }),
+  block("t.record", { effects: [records], undo: noUndo }),
+  block("t.recordOf", {
+    inputs: { target: required(database) },
+    effects: [reads("target"), records],
+    undo: noUndo,
+  }),
+  block("t.recordAndWrite", {
+    inputs: { target: required(database) },
+    effects: [records, writes("target")],
     undo: noUndo,
   }),
 ];
@@ -50,8 +86,96 @@ describe("validate", () => {
             result: "Failed",
           },
         ],
+        views: Result.getOrThrow(
+          enumeratePaths(Result.getOrThrow(checkStructure(document, catalog)), 100),
+        ).map(viewOf),
       }),
     );
+  });
+
+  // What a run's plan and its resources are drawn from (M3): the block each entry ran, what it
+  // touches and creates, and where each value came from.
+  it("returns each path's view beside it, in the same order", () => {
+    const document = recipe({
+      start: "make",
+      inputs: { production: { type: database } },
+      nodes: [
+        step("make", "t.make"),
+        step("ok", "t.gate"),
+        step("write", "t.write", { target: fromStep("make", "database") }),
+        step("note", "t.record"),
+      ],
+      edges: [edge("make", "Succeeded", "ok"), edge("ok", "Approved", "write")],
+      finally: ["note"],
+    });
+    const valid = Result.getOrThrow(validate(document, viewCatalog));
+    expect(valid.views.map((view) => view.path)).toEqual(valid.paths);
+    expect(valid.views.length).toBeGreaterThan(5);
+    const whole = valid.views.find((view) => view.path.result === "Succeeded");
+    expect(
+      whole?.entries.map((entry) => ({
+        entry: `${entry.entry.phase} ${entry.entry.step}`,
+        block: entry.block.id,
+        touches: entry.touches,
+        creates: entry.creates,
+      })),
+    ).toEqual([
+      {
+        entry: "Main make",
+        block: "t.make",
+        touches: [],
+        creates: [{ output: "database", lifetime: "Durable" }],
+      },
+      { entry: "Main ok", block: "t.gate", touches: [], creates: [] },
+      {
+        entry: "Main write",
+        block: "t.write",
+        touches: [
+          {
+            effect: "Writes",
+            input: "target",
+            origin: {
+              _tag: "StepOutput",
+              step: "make",
+              output: "database",
+              created: "Durable",
+            },
+          },
+        ],
+        creates: [],
+      },
+      // A record block writes its run's record, which is no resource: nothing is touched.
+      { entry: "Finally note", block: "t.record", touches: [], creates: [] },
+    ]);
+    // The undo of `make` runs its undo block, on what `make` created.
+    const undone = valid.views.find((view) =>
+      view.entries.some((entry) => entry.entry.phase === "Undo"),
+    );
+    expect(undone?.entries.find((entry) => entry.entry.phase === "Undo")).toMatchObject({
+      block: { id: "t.drop" },
+      touches: [{ effect: "Destroys", input: "database", origin: { step: "make" } }],
+    });
+  });
+
+  // M3 decision 21: `Records` is no touch, so the always-on rule about what cannot be undone
+  // does not see a record block. A write of a resource beside it is seen as before.
+  it("lets a block record with no approval, and still finds a write it also makes", () => {
+    const recording = (blockId: string) =>
+      recipe({
+        inputs: { production: { type: database } },
+        nodes: [step("first", blockId, { target: fromRecipe("production") })],
+      });
+    expect(tagOf(validate(recording("t.recordOf"), viewCatalog))).toBe("Valid");
+    const result = validate(recording("t.recordAndWrite"), viewCatalog);
+    expect(
+      Result.isFailure(result) && result.failure._tag === "Invariants"
+        ? result.failure.violations.map((violation) => `${violation.rule}: ${violation.message}`)
+        : [],
+    ).toEqual([
+      // Once on each path that runs the step: the one where it succeeds and the one where it fails.
+      "IrreversibleOnlyAfterApproval: step first cannot be undone and runs before any approval",
+      "IrreversibleOnlyAfterApproval: step first cannot be undone and runs before any approval",
+    ]);
   });
 
   // One recipe that is wrong at every stage. Repairing the earliest fault each time shows the

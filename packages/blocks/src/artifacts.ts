@@ -29,6 +29,7 @@ export const artifacts: ReadonlyArray<Declaration> = [
     undo: noUndo(
       "The fork is temporary and tagged with its run. The recipe deletes it in a finally step, which the CleanedUp invariant checks.",
     ),
+    draws: {},
     rerun,
   },
   {
@@ -42,6 +43,7 @@ export const artifacts: ReadonlyArray<Declaration> = [
     undo: noUndo(
       "The token is temporary and tagged with its run. The recipe revokes it in a finally step, which the CleanedUp invariant checks.",
     ),
+    draws: {},
     rerun,
   },
   {
@@ -53,6 +55,7 @@ export const artifacts: ReadonlyArray<Declaration> = [
     outputs: { commit: text },
     effects: [reads("fork")],
     undo: nothingToUndo,
+    draws: {},
     rerun,
   },
   {
@@ -64,6 +67,7 @@ export const artifacts: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [reads("fork")],
     undo: nothingToUndo,
+    draws: {},
     rerun,
   },
   {
@@ -79,6 +83,7 @@ export const artifacts: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [writes("repository"), reads("fork")],
     undo: noUndo("A merge that others have fetched cannot be taken back."),
+    draws: {},
     rerun,
   },
   {
@@ -90,6 +95,7 @@ export const artifacts: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [destroys("token")],
     undo: noUndo("A revoked token cannot be made valid again."),
+    draws: {},
     rerun,
   },
   {
@@ -101,6 +107,7 @@ export const artifacts: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [destroys("fork")],
     undo: noUndo("A deleted fork and its commits cannot be brought back."),
+    draws: {},
     rerun,
   },
 ];

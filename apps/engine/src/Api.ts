@@ -1,5 +1,14 @@
-import type { EventRejected } from "@aemeth/core";
-import { RunEvent, RunId, RunState, StepId } from "@aemeth/core";
+import type { EventRejected, Refusal } from "@aemeth/core";
+import {
+  ApproveRequest,
+  EventResponse,
+  EventsResponse,
+  RunId,
+  RunResponse,
+  StartedResponse,
+  StartRequest,
+  StepId,
+} from "@aemeth/core";
 import type { Option } from "effect";
 import { Context, Effect, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -16,32 +25,14 @@ export class Caller extends Context.Service<
   { readonly identity: Effect.Effect<Option.Option<string>> }
 >()("@aemeth/engine/Caller") {}
 
-const Values = Schema.Record(Schema.String, Schema.Json);
-
-/** `POST /runs`. */
-export const StartRequest = Schema.Struct({
-  recipe: Schema.String,
-  inputs: Schema.optional(Values),
-});
-/** `POST /runs/:id/gates/:step/approve`: what was approved, for a gate that has outputs. */
-export const ApproveRequest = Schema.Struct({ outputs: Schema.optional(Values) });
-
-export const StartedResponse = Schema.Struct({ runId: RunId });
-export const RunResponse = Schema.Struct({ runId: RunId, state: RunState });
-export const EventsResponse = Schema.Struct({ events: Schema.Array(RunEvent) });
-export const EventResponse = Schema.Struct({ event: RunEvent });
-
 const decodeRunId = Schema.decodeUnknownOption(RunId);
 const decodeStepId = Schema.decodeUnknownOption(StepId);
 
-/** A refusal, as JSON: what kind, and whatever says why. */
-const refuse = (
-  status: number,
-  error: string,
-  more: { readonly [key: string]: Schema.Json } = {},
-) => HttpServerResponse.jsonUnsafe({ error, ...more }, { status });
+/** A refusal, as JSON: what kind, and whatever says why. Its shape is core's `Refusal`. */
+const refuse = (status: number, refusal: Refusal) =>
+  HttpServerResponse.jsonUnsafe(refusal, { status });
 
-const notFound = refuse(404, "NotFound");
+const notFound = refuse(404, { error: "NotFound" });
 
 /** The path of a request's URL, whether it came with an origin or not, without its query. */
 export const pathOf = (url: string): string =>
@@ -65,7 +56,7 @@ const bodyOf = <A, I>(schema: Schema.Codec<A, I>) =>
     Effect.catch(() => Effect.undefined),
   );
 
-type Refusal = RunRefused | RunNotFound | EventRejected | ApprovalRefused | ActorRefused;
+type Refused = RunRefused | RunNotFound | EventRejected | ApprovalRefused | ActorRefused;
 
 const statusOfApprovalRefused = {
   NotAGate: 404,
@@ -74,36 +65,38 @@ const statusOfApprovalRefused = {
 } as const;
 
 /** Every way the engine says no, as a response. None of them is a server error. */
-const refusal = (error: Refusal): HttpServerResponse.HttpServerResponse => {
+const refusal = (error: Refused): HttpServerResponse.HttpServerResponse => {
   switch (error._tag) {
     case "RunRefused": {
-      return refuse(error.reason === "RecipeNotFound" ? 404 : 422, error._tag, {
+      return refuse(error.reason === "RecipeNotFound" ? 404 : 422, {
+        error: error._tag,
         reason: error.reason,
         detail: error.detail,
       });
     }
     case "RunNotFound": {
-      return refuse(404, error._tag, { runId: error.runId });
+      return refuse(404, { error: error._tag, runId: error.runId });
     }
     case "EventRejected": {
       // The run is not in a state that takes this: a gate that is not open, a run that is over.
-      return refuse(409, error._tag, { rejected: error });
+      return refuse(409, { error: error._tag, rejected: error });
     }
     case "ApprovalRefused": {
-      return refuse(statusOfApprovalRefused[error.reason], error._tag, {
+      return refuse(statusOfApprovalRefused[error.reason], {
+        error: error._tag,
         reason: error.reason,
         step: error.step,
       });
     }
     case "ActorRefused": {
-      return refuse(403, error._tag);
+      return refuse(403, { error: error._tag });
     }
   }
 };
 
 type Route = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
-  Refusal,
+  Refused,
   Engine | HttpServerRequest.HttpServerRequest
 >;
 
@@ -120,7 +113,7 @@ const route = (method: string, segments: ReadonlyArray<string>, by: string): Rou
       }
       const body = yield* bodyOf(StartRequest);
       if (body === undefined) {
-        return refuse(400, "BadRequest");
+        return refuse(400, { error: "BadRequest" });
       }
       const runId = yield* engine.start(body.recipe, body.inputs ?? {});
       return yield* reply(StartedResponse, { runId }, 201);
@@ -155,7 +148,7 @@ const route = (method: string, segments: ReadonlyArray<string>, by: string): Rou
     if (verb === "approve") {
       const body = yield* bodyOf(ApproveRequest);
       if (body === undefined) {
-        return refuse(400, "BadRequest");
+        return refuse(400, { error: "BadRequest" });
       }
       const event = yield* engine.approve(runId.value, gate.value, by, body.outputs ?? {});
       return yield* reply(EventResponse, { event });
@@ -183,7 +176,7 @@ export const api: Effect.Effect<
   const caller = yield* Caller;
   const identity = yield* caller.identity;
   if (identity._tag === "None") {
-    return refuse(403, "NoIdentity");
+    return refuse(403, { error: "NoIdentity" });
   }
   const segments = pathOf(request.url)
     .split("/")

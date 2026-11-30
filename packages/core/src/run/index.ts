@@ -1,3 +1,4 @@
+export * from "./approval";
 export * from "./decide";
 export * from "./follows";
 export * from "./idempotencyKey";

@@ -1,4 +1,4 @@
-import { D1Api, drillBlocks, Secrets } from "@aemeth/blocks";
+import { D1Api, drillBlocks, RunRecord, Secrets } from "@aemeth/blocks";
 import type { Block, BlockFailed, StepContext } from "@aemeth/blocks";
 import { makeFakeD1 } from "@aemeth/blocks/testing";
 import { idempotencyKey, RunId, StepId, validateDocument } from "@aemeth/core";
@@ -38,6 +38,23 @@ describe("the fixtures of a stage that is thrown away", () => {
       );
       expect(Result.isFailure(result) ? JSON.stringify(result.failure) : "valid").toBe("valid");
       expect([drill.id, drill.start, drill.nodes.length]).toEqual(["test-drill", "hold", 7]);
+    }),
+  );
+
+  // Design decision 41: what a block declares about its run's record is tied to the service it
+  // writes it through, both ways, for every block a stage can run.
+  it.effect("a block declares `Records` exactly when it is given the run-record service", () =>
+    Effect.gen(function* () {
+      const blocks = [...(yield* drillBlocks), ...(yield* fixtureBlocks)];
+      const idsOf = (chosen: (block: Block) => boolean) =>
+        blocks.flatMap((block) =>
+          chosen(block) ? [`${block.spec.id}@${block.spec.version}`] : [],
+        );
+      const declaring = idsOf((block) =>
+        block.spec.effects.some((effect) => effect._tag === "Records"),
+      );
+      expect(declaring).toEqual(idsOf((block) => block.uses.includes(RunRecord.key)));
+      expect(declaring).toEqual(["record.restoreDrill@2"]);
     }),
   );
 

@@ -22,6 +22,7 @@ const declarations = [
     outputs: { executions: { _tag: "Integer" } },
     effects: [],
     undo: { _tag: "NothingToUndo" },
+    draws: {},
     rerun: "SafeWithIdempotencyKey",
   },
   {
@@ -33,6 +34,7 @@ const declarations = [
     outputs: {},
     effects: [],
     undo: { _tag: "NothingToUndo" },
+    draws: {},
     rerun: "SafeWithIdempotencyKey",
   },
 ] as const;

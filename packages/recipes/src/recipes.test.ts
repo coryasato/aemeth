@@ -1,11 +1,13 @@
 import { blockSpecs } from "@aemeth/blocks";
 import type { BlockSpec } from "@aemeth/core";
 import { decodeRecipe, followsRecipe, validateDocument } from "@aemeth/core";
-import { play, scriptOf } from "@aemeth/core/testing";
+import { checkPrefixes, play, scriptOf } from "@aemeth/core/testing";
 import { describe, expect, it } from "@effect/vitest";
 import { Option, Result } from "effect";
+import committedResults from "../recipe.results.json" with { type: "json" };
 import committedJsonSchema from "../recipe.schema.json" with { type: "json" };
 import { recipeFiles, recipeJsonSchema, recipeJsonSchemaText } from "./index";
+import { recipeResults, recipeResultsText } from "./results";
 
 // Every recipe file in the package, keyed by its path from this folder.
 const files = import.meta.glob<unknown>("../*.recipe.json", { eager: true, import: "default" });
@@ -76,6 +78,31 @@ describe("recipe files", () => {
     });
   });
 
+  // What the timeline is drawn from (M3 B2): at every prefix of every path's log, what
+  // `progressOf` calls over is the start of that path.
+  it("are followed by `progressOf` at every prefix of every path's log", () => {
+    const reached = new Set<string>();
+    let prefixes = 0;
+    for (const { document } of recipes) {
+      const valid = Result.getOrThrow(validateDocument(document, blocks));
+      for (const path of valid.paths) {
+        const report = checkPrefixes(valid, play(valid, scriptOf(valid, path)).log, path);
+        expect(report.problems).toEqual([]);
+        prefixes += report.prefixes;
+        for (const situation of report.reached) {
+          reached.add(situation);
+        }
+      }
+    }
+    expect(prefixes).toBeGreaterThan(4000);
+    expect([...reached].toSorted()).toEqual([
+      "between two entries",
+      "in progress: Finally",
+      "in progress: Main",
+      "in progress: Undo",
+    ]);
+  });
+
   it("uses every declared block, directly or as an undo", () => {
     const used = new Set<string>(
       recipes.flatMap(({ document }) =>
@@ -113,6 +140,52 @@ describe("recipe.schema.json", () => {
     const text = recipeJsonSchemaText();
     expect(JSON.parse(text)).toEqual(recipeJsonSchema());
     expect(text.startsWith('{\n  "$schema"')).toBe(true);
+    expect(text.endsWith("}\n")).toBe(true);
+  });
+});
+
+// M3 decision 9: a block's declaration may change without a new version only if every recipe
+// still validates to the same result. This is the test that holds the second half.
+describe("recipe.results.json", () => {
+  it("is what validating each recipe file gives now", () => {
+    // If this fails after a change to a block's declaration, the change moved what a recipe
+    // validates to: it needs a new version of the block, or it is a mistake. Only when the
+    // diff is meant: `bun run --filter @aemeth/recipes generate`.
+    // Through its text: what is compared is what the file can hold.
+    expect(JSON.parse(recipeResultsText())).toEqual(committedResults);
+  });
+
+  it("has every recipe file, each with its paths as the validator enumerates them", () => {
+    const results = recipeResults();
+    expect(Object.keys(results)).toEqual(recipeFiles.map((file) => file.id).toSorted());
+    for (const { document } of recipes) {
+      const valid = Result.getOrThrow(validateDocument(document, blocks));
+      const result = results[valid.recipe.id];
+      const paths = result !== undefined && "paths" in result ? result.paths : [];
+      expect(paths).toHaveLength(valid.paths.length);
+      expect(new Set(paths).size).toBe(valid.paths.length);
+    }
+  });
+
+  it("writes a path as its entries, its result and how its main phase ended", () => {
+    const drill = recipeResults()["restore-drill"];
+    const paths = drill !== undefined && "paths" in drill ? drill.paths : [];
+    expect(paths).toContain(
+      "finally destroyTemp:Succeeded finally record:Failed => NeedsAttention (main Cancelled)",
+    );
+    expect(paths.filter((path) => path.endsWith("=> Succeeded (main Succeeded)"))).toHaveLength(1);
+    const release = recipeResults()["gradual-release"];
+    expect(
+      (release !== undefined && "paths" in release ? release.paths : []).some((path) =>
+        path.includes("undo skipped"),
+      ),
+    ).toBe(true);
+  });
+
+  it("is written as indented JSON with a final newline", () => {
+    const text = recipeResultsText();
+    expect(JSON.parse(text)).toEqual(recipeResults());
+    expect(text.startsWith('{\n  "aemeth-restore-drill"')).toBe(true);
     expect(text.endsWith("}\n")).toBe(true);
   });
 });

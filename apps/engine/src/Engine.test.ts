@@ -421,14 +421,20 @@ describe("the engine, on the in-memory workflow engine", () => {
 
   describe("a gate that already has its answer", () => {
     // `g` approves a list and a note: what was approved is part of the answer.
-    const choosing: Recipe = recipe({ id: "choosing", start: "g", nodes: [step("g", "t.choose")] });
+    const choosing: Recipe = recipe({
+      id: "choosing",
+      start: "g",
+      inputs: { offered: { type: list(database) } },
+      nodes: [step("g", "t.choose", { offered: fromRecipe("offered") })],
+    });
+    const offered = { offered: [db("a"), db("b"), db("c")] };
     const chosen = { chosen: [db("a"), db("b")], note: { reason: "ok", count: 2 } };
 
     it.effect("takes the same things again in any order of fields, and refuses other things", () =>
       withEngine((kit) =>
         Effect.gen(function* () {
           const engine = yield* Engine;
-          const runId = yield* start(kit, choosing);
+          const runId = yield* start(kit, choosing, offered);
           yield* waiting(runId);
           const first = yield* engine.approve(runId, stepId("g"), by, chosen);
           const again = yield* engine.approve(runId, stepId("g"), by, {

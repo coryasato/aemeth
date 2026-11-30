@@ -96,7 +96,11 @@ const gateAttempt = { step: StepId, attempt: AttemptNumber };
  * (`StepStarted.phase`), and how the main phase ended (`MainPhaseEnded`).
  */
 export const RunEvent = Schema.TaggedUnion({
-  RunStarted: { ...envelope, inputs: Inputs },
+  /**
+   * `by` is who started the run. Absent in a log written before the engine recorded it (M3): a
+   * key that may be missing decodes those logs, so `eventSchemaVersion` did not move for it.
+   */
+  RunStarted: { ...envelope, inputs: Inputs, by: Schema.optionalKey(Actor) },
   StepStarted: {
     ...envelope,
     phase: Schema.Literals(["Main", "Finally"]),

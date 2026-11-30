@@ -14,11 +14,12 @@ import type {
 } from "./model";
 import { limits as defaultLimits } from "./model";
 import type { Path } from "./paths";
-import { enumeratePaths, toPath } from "./paths";
+import { enumeratePaths } from "./paths";
 import type { Violation } from "./rules";
 import { checkInvariants } from "./rules";
 import { checkSize } from "./size";
 import { checkStructure } from "./structure";
+import type { PathView } from "./view";
 import { viewOf } from "./view";
 import { checkWiring } from "./wiring";
 
@@ -40,6 +41,7 @@ export type {
 export { limits } from "./model";
 export type { CleanupOutcome, MainEnd, MainOutcome, Path, PathEntry, RunResult } from "./paths";
 export type { AlwaysOnRule, RuleName, Violation } from "./rules";
+export type { EntryView, Origin, PathView, Touch } from "./view";
 
 /**
  * Why a recipe cannot be published. The stages run in order and each reports everything it
@@ -63,6 +65,12 @@ export type ValidRecipe = {
   readonly recipe: Recipe;
   readonly resolved: ResolvedRecipe;
   readonly paths: ReadonlyArray<Path>;
+  /**
+   * Each path as the invariants saw it, in the order of `paths`: the block every entry ran, what
+   * it touches and creates, and where each value it touches came from. What a run's plan and its
+   * resources are drawn from (M3).
+   */
+  readonly views: ReadonlyArray<PathView>;
 };
 
 /**
@@ -105,11 +113,12 @@ export const validate = (
     return Result.fail(walked.failure);
   }
 
-  const violations = checkInvariants(recipe.invariants, walked.success.map(viewOf));
+  const views = walked.success.map(viewOf);
+  const violations = checkInvariants(recipe.invariants, views);
   if (violations.length > 0) {
     return Result.fail({ _tag: "Invariants", violations });
   }
-  return Result.succeed({ recipe, resolved, paths: walked.success.map(toPath) });
+  return Result.succeed({ recipe, resolved, paths: views.map((view) => view.path), views });
 };
 
 /** A recipe document that is not a recipe at all (stage 1). */

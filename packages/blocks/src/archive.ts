@@ -19,6 +19,7 @@ export const checkReplaySpec: Declaration = {
   outputs: { runsChecked: integer },
   effects: [reads("index"), reads("archive")],
   undo: nothingToUndo,
+  draws: {},
   rerun,
 };
 

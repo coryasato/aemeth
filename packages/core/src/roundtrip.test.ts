@@ -199,6 +199,8 @@ describe("RunEvent", () => {
   let withoutItem = 0;
   let retryable = 0;
   let final = 0;
+  let startedBy = 0;
+  let startedByNobody = 0;
 
   it.prop(
     "round-trips through JSON",
@@ -212,6 +214,10 @@ describe("RunEvent", () => {
       if (event._tag === "StepFailed" || event._tag === "UndoFailed") {
         retryable += event.retryable ? 1 : 0;
         final += event.retryable ? 0 : 1;
+      }
+      if (event._tag === "RunStarted") {
+        startedBy += event.by === undefined ? 0 : 1;
+        startedByNobody += event.by === undefined ? 1 : 0;
       }
     },
     runRuns,
@@ -238,6 +244,12 @@ describe("RunEvent", () => {
     expect(withoutItem).toBeGreaterThan(0);
     expect(retryable).toBeGreaterThan(0);
     expect(final).toBeGreaterThan(0);
+  });
+
+  // A log written before M3 has no `by`; each is about one generated event in 32.
+  it("reached a run started by someone and one that does not say", () => {
+    expect(startedBy).toBeGreaterThan(0);
+    expect(startedByNobody).toBeGreaterThan(0);
   });
 });
 

@@ -39,7 +39,12 @@ const other = resource("test.other");
 
 const catalog = [
   block("t.act"),
-  block("t.gate", { kind: "Gate", outputs: { approved: list(database) } }),
+  block("t.gate", {
+    kind: "Gate",
+    inputs: { offered: optional(list(database)) },
+    outputs: { approved: list(database) },
+    draws: { approved: "offered" },
+  }),
   block("t.make", { outputs: { database, name: text } }),
   block("t.use", { inputs: { database: required(database), label: optional(text) } }),
   block("t.note", { inputs: { database: optional(database), label: optional(text) } }),

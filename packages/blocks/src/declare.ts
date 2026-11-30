@@ -16,6 +16,8 @@ export const optional = (type: Type) => ({ _tag: "Optional", type }) as const;
 export const reads = (input: string) => ({ _tag: "Reads", input }) as const;
 export const writes = (input: string) => ({ _tag: "Writes", input }) as const;
 export const destroys = (input: string) => ({ _tag: "Destroys", input }) as const;
+/** The block writes to its own run's record. */
+export const records = { _tag: "Records" } as const;
 export const creates = (output: string, lifetime: "Temporary" | "Expiring" | "Durable") =>
   ({ _tag: "Creates", output, lifetime }) as const;
 

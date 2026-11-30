@@ -25,6 +25,7 @@ export const alchemy: ReadonlyArray<Declaration> = [
     outputs: { stacks: list(stack), orphans: list(orphan) },
     effects: [reads("app")],
     undo: nothingToUndo,
+    draws: {},
     rerun,
   },
   {
@@ -36,6 +37,7 @@ export const alchemy: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [destroys("stack")],
     undo: noUndo("A destroyed stack's resources and their data cannot be brought back."),
+    draws: {},
     rerun,
   },
   {
@@ -47,6 +49,7 @@ export const alchemy: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [destroys("resource")],
     undo: noUndo("A destroyed resource and its data cannot be brought back."),
+    draws: {},
     rerun,
   },
 ];

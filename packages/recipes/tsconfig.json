@@ -5,6 +5,6 @@
     "outDir": "dist",
     "resolveJsonModule": true
   },
-  "include": ["src", "recipe.schema.json", "*.recipe.json"],
+  "include": ["src", "recipe.schema.json", "recipe.results.json", "*.recipe.json"],
   "references": [{ "path": "../core" }, { "path": "../blocks" }]
 }

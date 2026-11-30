@@ -7,4 +7,5 @@
 export * from "./build";
 export { generatedCatalog } from "./generate";
 export * from "./play";
+export { checkPrefixes } from "./progress";
 export { eventAt, mainFailed, mainSucceeded, runFailed, runStarted, runSucceeded } from "./events";

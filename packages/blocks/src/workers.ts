@@ -27,6 +27,7 @@ export const workers: ReadonlyArray<Declaration> = [
     outputs: { plan: text, previous: version },
     effects: [reads("worker"), reads("candidate")],
     undo: nothingToUndo,
+    draws: {},
     rerun,
   },
   {
@@ -46,6 +47,7 @@ export const workers: ReadonlyArray<Declaration> = [
       worker: fromInput("worker"),
       previous: fromInput("previous"),
     }),
+    draws: {},
     rerun,
   },
   {
@@ -62,6 +64,7 @@ export const workers: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [reads("worker"), reads("version")],
     undo: nothingToUndo,
+    draws: {},
     rerun,
   },
   {
@@ -73,6 +76,7 @@ export const workers: ReadonlyArray<Declaration> = [
     outputs: {},
     effects: [writes("worker"), reads("previous")],
     undo: noUndo("Rolling back is the way back. Undoing it would promote the version that failed."),
+    draws: {},
     rerun,
   },
 ];

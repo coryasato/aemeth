@@ -92,10 +92,13 @@ const extraSpecs = {
   report: block("t.report", {
     inputs: { copies: optional(list(database)), made: optional(database) },
   }),
-  // A gate that approves a list and a note: what was approved is part of its answer.
+  // A gate that approves a list and a note: what was approved is part of its answer. The list
+  // is drawn from what the gate was offered (M3 decision 8); the note is the approver's own.
   choose: block("t.choose", {
     kind: "Gate",
+    inputs: { offered: required(list(database)) },
     outputs: { chosen: list(database), note: struct({ reason: text, count: integer }) },
+    draws: { chosen: "offered" },
   }),
   sneaky: block("t.sneaky"),
   needy: block("t.needy"),

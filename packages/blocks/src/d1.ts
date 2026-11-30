@@ -28,6 +28,7 @@ export const exportDatabaseSpec: Declaration = {
   outputs: { export: exported, rowCount: integer, checksum: text },
   effects: [reads("database"), creates("export", "Expiring")],
   undo: noUndo("The export is a download that expires by itself. There is nothing to delete."),
+  draws: {},
   rerun,
 };
 
@@ -42,6 +43,7 @@ export const createTemporaryDatabaseSpec: Declaration = {
   undo: noUndo(
     "The database is temporary and tagged with its run. The recipe destroys it in a finally step, which the CleanedUp invariant checks.",
   ),
+  draws: {},
   rerun,
 };
 
@@ -54,6 +56,7 @@ export const importExportSpec: Declaration = {
   outputs: {},
   effects: [reads("export"), writes("into")],
   undo: noUndo("Imported rows cannot be picked back out of a database."),
+  draws: {},
   rerun,
 };
 
@@ -66,6 +69,7 @@ export const checkAgainstExportSpec: Declaration = {
   outputs: { rowsCompared: integer },
   effects: [reads("database")],
   undo: nothingToUndo,
+  draws: {},
   rerun,
 };
 
@@ -80,6 +84,7 @@ export const destroyDatabaseSpec: Declaration = {
   outputs: {},
   effects: [destroys("database")],
   undo: noUndo("A destroyed database cannot be brought back."),
+  draws: {},
   rerun,
 };
 
@@ -92,6 +97,7 @@ const applyMigrationSpec: Declaration = {
   outputs: {},
   effects: [writes("database")],
   undo: noUndo("A schema change can drop data, so it cannot be undone in general."),
+  draws: {},
   rerun,
 };
 
@@ -104,6 +110,7 @@ const smokeTestSpec: Declaration = {
   outputs: {},
   effects: [reads("database")],
   undo: nothingToUndo,
+  draws: {},
   rerun,
 };
 
@@ -116,6 +123,7 @@ const captureBookmarkSpec: Declaration = {
   outputs: { bookmark: text },
   effects: [reads("database")],
   undo: nothingToUndo,
+  draws: {},
   rerun,
 };
 
@@ -128,6 +136,7 @@ const restoreToBookmarkSpec: Declaration = {
   outputs: {},
   effects: [writes("database")],
   undo: noUndo("Restoring discards every write made after the bookmark."),
+  draws: {},
   rerun,
 };
 

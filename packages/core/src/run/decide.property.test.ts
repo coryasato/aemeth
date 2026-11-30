@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Option, Result } from "effect";
 import type { RunEvent } from "../index";
-import { followsRecipe } from "../index";
+import { followsRecipe, own } from "../index";
 import { showLog } from "../testing/events";
 import { generate, generatedCatalog, Picks } from "../testing/generate";
 import type { Played } from "../testing/play";
@@ -93,7 +93,8 @@ describe("decide, played against scripted outcomes", () => {
     [Picks, ValuePicks],
     ([picks, scriptPicks]) => {
       const valid = planOf(generate(picks).recipe, generatedCatalog, pathCap);
-      const played = play(valid, scriptFrom(valid, picker(scriptPicks)));
+      const script = scriptFrom(valid, picker(scriptPicks));
+      const played = play(valid, script);
       const log = finished(played);
       expect(brokenRunInvariants(log)).toEqual([]);
       const followed = followsRecipe(valid, log);
@@ -172,6 +173,17 @@ describe("decide, played against scripted outcomes", () => {
         "a failed end that skips undo",
       );
       mark(failedCleanups.length > 1, "several cleanups failed");
+      // What a gate that picks was shown is the run's `things`, as long as the script says;
+      // what it approved is in its event.
+      const shown = script.length;
+      for (const event of log) {
+        const picked = event._tag === "ApprovalGranted" ? own(event.outputs, "picked") : undefined;
+        if (Array.isArray(picked)) {
+          mark(picked.length > 0 && picked.length < shown, "a part of what a gate showed approved");
+          mark(picked.length === 0 && shown > 0, "nothing of what a gate showed approved");
+          mark(picked.length === shown && shown > 0, "all a gate showed approved");
+        }
+      }
       mark(
         path.entries.some(
           (entry) =>
@@ -193,7 +205,9 @@ describe("decide, played against scripted outcomes", () => {
 
   it("reached the situations that matter", () => {
     // The rarest of these (a retry forestalled by a cancel, a for-each cut short) were each
-    // reached fifteen to twenty times in 1,500 runs when the test was written.
+    // reached fifteen to twenty times in 1,500 runs when the test was written, and ten to
+    // twenty-eight since M3 Part B, when every other generated gate began to approve a part of
+    // a list and to spend the script's numbers on it.
     expect([...situations.keys()].toSorted()).toEqual([
       "a cancel that came too late",
       "a failed end that skips undo",
@@ -203,14 +217,17 @@ describe("decide, played against scripted outcomes", () => {
       "a for-each run in more than one batch",
       "a gate cancelled while it waited",
       "a last attempt failed",
+      "a part of what a gate showed approved",
       "a retry forestalled by a cancel",
       "a step retried",
+      "all a gate showed approved",
       "an item undone",
       "an undo retried",
       "ended Cancelled",
       "ended Failed",
       "ended NeedsAttention",
       "ended Succeeded",
+      "nothing of what a gate showed approved",
       "several cleanups failed",
     ]);
   });

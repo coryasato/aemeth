@@ -1,9 +1,10 @@
 import { orphan, stack } from "./alchemy";
 import type { Declaration } from "./declare";
-import { integer, list, nothingToUndo, optional, rerun, text } from "./declare";
+import { integer, list, noUndo, optional, records, rerun, text } from "./declare";
 
 // A record block writes to the run's record through a service the engine provides. That is not
-// a resource the recipe names, so it has no effect to declare (see "Gaps found" in the M1 spec).
+// a resource the recipe names, so its effect is `Records`, which names no input (M3). The record
+// is kept whatever becomes of the run, so there is nothing to take back and the block says so.
 // Every input is optional: these run as `finally` steps, when earlier steps may not have run.
 const recordBlock = (
   id: string,
@@ -17,8 +18,9 @@ const recordBlock = (
   kind: "Action",
   inputs,
   outputs: {},
-  effects: [],
-  undo: nothingToUndo,
+  effects: [records],
+  undo: noUndo("A run's record is kept whatever becomes of the run."),
+  draws: {},
   rerun,
 });
 
