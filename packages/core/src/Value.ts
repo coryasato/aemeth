@@ -25,7 +25,10 @@ export const Value = Schema.Union([
   Schema.Boolean,
   Schema.Array(value),
   Schema.Record(Schema.String, value),
-]).annotate({ identifier: "Value" });
+]).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "Value" },
+);
 
 /**
  * The most items a `List` value holds: as many as a for-each can number, since an item's index

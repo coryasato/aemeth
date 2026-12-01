@@ -7,6 +7,7 @@ export type KeyPhase = "Forward" | "Undo";
 /** The position of a for-each item in the list its step runs over, from 0. */
 export const ItemIndex = Schema.Int.pipe(
   Schema.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   Schema.annotate({ identifier: "ItemIndex" }),
 );
 export type ItemIndex = typeof ItemIndex.Type;
@@ -25,6 +26,7 @@ export const IdempotencyKey = Schema.String.pipe(
   ),
   // Stryker disable next-line StringLiteral: a brand name exists only in types, so no test can tell it apart.
   Schema.brand("IdempotencyKey"),
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   Schema.annotate({ identifier: "IdempotencyKey" }),
 );
 export type IdempotencyKey = typeof IdempotencyKey.Type;

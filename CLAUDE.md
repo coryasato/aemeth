@@ -32,12 +32,13 @@ Run from the repository root. Each exits non-zero on failure.
 | `bun run typecheck` | `effect-tsgo tsc -b`: TypeScript 7 with Effect diagnostics |
 | `bun run lint` | `oxlint --type-aware`, including the `packages/core` import boundary |
 | `bun run format` | `oxfmt`: rewrites files. `bun run format:check` only checks |
+| `bun run disables` | Every `Stryker disable` comment in `packages/core` has a reason, and each file has the number recorded in `scripts/disables.ts` |
 | `bun run test` | `vitest run`: unit, Effect and property tests, and the core `package.json` boundary test |
 | `bun run knip` | Unused files, exports and dependencies |
 | `bun run check` | All of the above in that order, stopping at the first failure |
 | `bun run test:integration` | The integration suite in `infra/test`: deploys the stack to `$ALCHEMY_TEST_STAGE` (default `test_$USER`) on Cloudflare, drives the deployed engine, destroys the stage. Needs an Alchemy login with Access permission and `AEMETH_ACCESS_TEAM` set; see [infra/README.md](infra/README.md) |
 | `bun run drill:stages` | Not a check: deploys `staging` and `production` and runs the drill of Aemeth's own index, production against staging first, then against itself ([decision 0008](docs/decisions/0008-out-of-band-path.md)). It changes the stages that are kept; run it only when the owner asks |
-| `bun run mutate` | Stryker mutation testing on `packages/core`; fails below the `break` threshold in `packages/core/stryker.config.json` |
+| `bun run mutate` | Stryker mutation testing on `packages/core`; fails below the `break` threshold in `packages/core/stryker.config.json`. On macOS it runs as background work (`taskpolicy -b`); `STRYKER_CONCURRENCY=2` runs it with fewer workers than the config's 3 |
 | `bun run contrast` | Not part of `check`: computes the WCAG contrast of every pair of color tokens in `docs/design/tokens.css`, in both themes. Exits 1 if a pair is under its minimum or a token is in no pair. Run it after changing a color |
 | `bun run deps` | Not a check: lists every pinned dependency that is behind its latest release, Effect UI's snapshot and CI's actions, Bun and Node included. Exits 1 only if something could not be looked up. Run it for the weekly upgrade pass |
 

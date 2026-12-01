@@ -6,6 +6,7 @@ import { IdempotencyKey, ItemIndex } from "./idempotencyKey";
 /** An event's position in its run's log. The first event is 0 and each one after it adds one. */
 export const Seq = Schema.Int.pipe(
   Schema.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000_000 })),
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   Schema.annotate({ identifier: "Seq" }),
 );
 export type Seq = typeof Seq.Type;
@@ -16,25 +17,29 @@ export type Seq = typeof Seq.Type;
  */
 export const EpochMillis = Schema.Int.pipe(
   Schema.check(Schema.isBetween({ minimum: 0, maximum: 8_640_000_000_000_000 })),
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   Schema.annotate({ identifier: "EpochMillis" }),
 );
 
 /** Which attempt at a piece of work this is: 1, then 2 for the first retry, and so on. */
 export const AttemptNumber = Schema.Int.pipe(
   Schema.check(Schema.isBetween({ minimum: 1, maximum: 1000 })),
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   Schema.annotate({ identifier: "AttemptNumber" }),
 );
 export type AttemptNumber = typeof AttemptNumber.Type;
 
 /** The recipe a run follows. A run always uses one fixed version. */
-export const RecipeRef = Schema.Struct({ id: RecipeId, version: Version }).annotate({
-  identifier: "RecipeRef",
-});
+export const RecipeRef = Schema.Struct({ id: RecipeId, version: Version }).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "RecipeRef" },
+);
 export type RecipeRef = typeof RecipeRef.Type;
 
 /** Who did something: the identity the engine was given for a person, or the name of a policy. */
 export const Actor = Schema.String.pipe(
   Schema.check(Schema.isPattern(/\S/u), Schema.isMaxLength(320)),
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   Schema.annotate({ identifier: "Actor" }),
 );
 
@@ -44,10 +49,16 @@ export const StepError = Schema.Struct({
     Schema.check(Schema.isPattern(/^[A-Z][a-zA-Z0-9]*$/u), Schema.isMaxLength(64)),
   ),
   message: Schema.String.pipe(Schema.check(Schema.isMaxLength(2000))),
-}).annotate({ identifier: "StepError" });
+}).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "StepError" },
+);
 
 /** What a step produced, by output name, as JSON. For a gate: what was approved. */
-export const Outputs = Schema.Record(Name, Schema.Json).annotate({ identifier: "Outputs" });
+export const Outputs = Schema.Record(Name, Schema.Json).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "Outputs" },
+);
 
 /**
  * How the main phase ended, as the engine read it from the recipe. Only a failed end chooses
@@ -58,13 +69,19 @@ export const MainEnded = Schema.Union([
   Schema.Struct({ result: Schema.Literal("Succeeded") }),
   Schema.Struct({ result: Schema.Literal("Failed"), undo: Schema.Literals(["Run", "Skip"]) }),
   Schema.Struct({ result: Schema.Literal("Cancelled") }),
-]).annotate({ identifier: "MainEnded" });
+]).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "MainEnded" },
+);
 
 /**
  * What a run was started with, by recipe input name, in the written form of `Value`. The engine
  * checks it against the recipe's inputs before the run starts (`inputProblems`).
  */
-export const Inputs = Schema.Record(Name, Value).annotate({ identifier: "Inputs" });
+export const Inputs = Schema.Record(Name, Value).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "Inputs" },
+);
 
 /** What every event carries, whatever it records. */
 const envelope = {
@@ -122,5 +139,8 @@ export const RunEvent = Schema.TaggedUnion({
   RunFailed: { ...envelope },
   RunCancelled: { ...envelope },
   RunFlaggedForAttention: { ...envelope },
-}).annotate({ identifier: "RunEvent" });
+}).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "RunEvent" },
+);
 export type RunEvent = typeof RunEvent.Type;

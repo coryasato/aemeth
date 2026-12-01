@@ -25,7 +25,10 @@ export const Attempt = Schema.TaggedUnion({
     status: Schema.Literals(["Open", "Approved", "Denied", "Cancelled"]),
   },
   Undo: { ...work },
-}).annotate({ identifier: "Attempt" });
+}).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "Attempt" },
+);
 export type Attempt = typeof Attempt.Type;
 
 /**
@@ -38,7 +41,10 @@ export const Run = Schema.Struct({
   /** The `seq` of the last event accepted. */
   seq: Seq,
   attempts: Schema.Array(Attempt),
-}).annotate({ identifier: "Run" });
+}).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "Run" },
+);
 export type Run = typeof Run.Type;
 
 /**
@@ -47,9 +53,10 @@ export type Run = typeof Run.Type;
  * (`Handling`: the recipe's own failure handler runs to its end, and a cancel changes nothing,
  * M1 decision 18).
  */
-export const Track = Schema.Literals(["Normal", "CancelRequested", "Handling"]).annotate({
-  identifier: "Track",
-});
+export const Track = Schema.Literals(["Normal", "CancelRequested", "Handling"]).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "Track" },
+);
 export type Track = typeof Track.Type;
 
 /** How the main phase ended. */
@@ -72,7 +79,10 @@ export const RunState = Schema.TaggedUnion({
   Failed: { run: Run },
   Cancelled: { run: Run },
   NeedsAttention: { run: Run, main: MainResult },
-}).annotate({ identifier: "RunState" });
+}).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "RunState" },
+);
 export type RunState = typeof RunState.Type;
 
 /** The state of a run with no events. */
@@ -113,7 +123,10 @@ export const RejectionReason = Schema.Literals([
   "WrongIdempotencyKey",
   /** The final event does not agree with the main result and the cleanups. */
   "FinalResultMismatch",
-]).annotate({ identifier: "RejectionReason" });
+]).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "RejectionReason" },
+);
 export type RejectionReason = typeof RejectionReason.Type;
 
 /** An event that does not fit the state it arrived in. The state is left as it was. */
@@ -123,5 +136,8 @@ export const EventRejected = Schema.TaggedStruct("EventRejected", {
   state: Schema.Literals(Struct.keys(RunState.cases)),
   event: Schema.Literals(Struct.keys(RunEvent.cases)),
   seq: Seq,
-}).annotate({ identifier: "EventRejected" });
+}).annotate(
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
+  { identifier: "EventRejected" },
+);
 export type EventRejected = typeof EventRejected.Type;

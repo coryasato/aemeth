@@ -17,10 +17,11 @@
     "test:integration": "vitest run --root infra --config vitest.integration.config.ts",
     "drill:stages": "vitest run --root infra --config vitest.stages.config.ts",
     "knip": "knip",
-    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run knip",
-    "mutate": "stryker run packages/core/stryker.config.json",
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run disables && bun run test && bun run knip",
+    "mutate": "bun scripts/mutate.ts",
     "deps": "bun scripts/deps.ts",
-    "contrast": "bun scripts/contrast.ts"
+    "contrast": "bun scripts/contrast.ts",
+    "disables": "bun scripts/disables.ts"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",

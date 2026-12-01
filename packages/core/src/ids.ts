@@ -60,6 +60,7 @@ export const RunId = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/u), Schema.isMaxLength(maxIdLength)),
   // Stryker disable next-line StringLiteral: a brand name exists only in types, so no test can tell it apart.
   Schema.brand("RunId"),
+  // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   Schema.annotate({ identifier: "RunId" }),
 );
 export type RunId = typeof RunId.Type;
