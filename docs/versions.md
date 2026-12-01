@@ -10,11 +10,11 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 | `alchemy` | 2.0.0-beta.87 | Beta, breaking changes expected. Peer: `effect ^4.1.4` |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.87 | Alchemy's Cloudflare provider, a separate package. Peers: `alchemy` at the same version, `effect ^4.1.4`, `@effect/platform-bun`, `@effect/platform-node`, `vite ^7 \|\| ^8`. A dependency of `apps/engine` and `infra` since M2 Part C |
 | `@alchemy.run/test` | 2.0.0-beta.87 | Alchemy's test harness: deploys a stack to a stage, runs a suite, destroys it. Used through its Vitest adapter, on Node. Dev dependency of `infra` |
-| `@effect/platform-bun`, `@effect/platform-node` | 4.1.7 | Peers of the Alchemy provider; nothing here imports them |
+| `@effect/platform-bun`, `@effect/platform-node` | 4.1.7 | Peers of the Alchemy provider; nothing here imports them. `@effect/platform-node` is also a dev dependency of `apps/web`, for Effect UI's DevTools server |
 | `@effect/sql-sqlite-node` | 4.1.7 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
 | `@cloudflare/workers-types` | 5.20261129.1 | The Workers runtime's global types, for `apps/engine`, `packages/blocks` and `infra`. The packages that bring it in ask for a caret range, so one copy is installed |
 | `@distilled.cloud/cloudflare` | 1.0.0-rc.20 | An Effect client for the Cloudflare REST API, a dependency of the provider. The integration suite lists and deletes D1 databases with it (`infra`, dev only); the D1 blocks use a client of Aemeth's own (M2 decision 36). Held at the version the provider pins: see "Constraints" |
-| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `9a74c82` (2026-11-30) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Dependencies of `apps/web` since 2026-12-01 (`@effect/ui-devtools` a dev one), the newest commit of the archived `Effect-TS/ui` with a snapshot; knip ignores them until M3 Part D imports them. Peer: `effect ^4.1.4` (`@effect/ui-kit` `^4.1.6`); `@effect/ui-devtools/node` also needs `@effect/platform-node`, an optional peer, not installed. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)). Moving into `effect` itself: see "Constraints" |
+| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `9a74c82` (2026-11-30) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Dependencies of `apps/web` since 2026-12-01 (`@effect/ui-devtools` a dev one), the newest commit of the archived `Effect-TS/ui` with a snapshot, imported since M3 Part D. Peer: `effect ^4.1.4` (`@effect/ui-kit` `^4.1.6`); `@effect/ui-devtools/node`, whose Vite plugin serves the workbench, also needs `@effect/platform-node`, a dev dependency of `apps/web` since M3 Part D. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)). Moving into `effect` itself: see "Constraints" |
 | `happy-dom` | 21.0.4 | For Effect UI's `ssr` tests only; Story, Scene and Play tests run in Node without it. Not yet a dependency |
 | `@effect/platform-cloudflare` | 4.1.7 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
 | `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.1.7 | |
@@ -26,7 +26,8 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 | `@cloudflare/oxlint-config` | 0.2.0 | Trial passed in M0 Part A, see [quality-rails.md](quality-rails.md) |
 | `oxfmt` | 0.81.0 | |
 | `vitest` | 5.1.2 | Runs on Node, not on the Bun runtime |
-| `vite` | 8.4.0 | A dev dependency of `apps/web` since M3 Part C, which builds the UI with it and no plugin. Vitest brings in its own |
+| `vite` | 8.4.0 | A dev dependency of `apps/web` since M3 Part C, which builds the UI with it. Since M3 Part D its dev server runs Effect UI's DevTools plugin; Vitest runs `apps/web` with a config of its own, without that plugin |
+| Helix Mono, IBM Plex Sans | Helix Mono at commit `3b8e6d6` of `helixdb/helix-mono`; IBM Plex Sans 2.0.0 of `@ibm/plex-sans` | Not dependencies: four WOFF2 files in `apps/web/src/styles/fonts`, regular and medium of each, with their SIL Open Font Licenses (M3 decision 17). Helix Mono's are the bytes the design board was drawn with |
 | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner` | 10.1.1 | Needs the `tsconfigFile` workaround, an explicit `plugins` entry, and to run from the repository root, see [milestones/m0.md](milestones/m0.md) |
 | `knip` | 6.49.0 | Parses with oxc, independent of TypeScript |
 | `lefthook` | 2.2.4 | |
@@ -190,6 +191,12 @@ Run in this workspace; nothing was deployed except the integration suite's own s
 - `@effect/tsgo` 0.74.0 adds `sqlTaggedRowTypeToSqlSchema`, off by default. oxfmt 0.81.0's breaking changes are to Angular templates, TOML, and extension-less `README` files, none of which this workspace has.
 - **Correction, the same day:** CI's mutation job is incremental too (`bun run mutate` with a cached result), so it does not run again the mutants a moved dependency could change. No full mutation run has been made against 4.1.7.
 - **Effect UI installed in `apps/web`** at snapshot `9a74c82`, the newest of `Effect-TS/ui`, which was archived that day (see "Constraints"). Bun 1.4.5 installed the three URLs with no peer warning; `@effect/ui`, `@effect/ui/html`, `@effect/ui/testing`, `@effect/ui-kit` and `@effect/ui-devtools` load, and `AGENTS.md` ships in the package. `bun run check` passed with knip told to ignore the three until M3 Part D imports them. `7c0728e` had been verified in M3 Part A; the shapes it checked were not compiled again against `9a74c82`.
+
+## Verified in M3 Part D (2026-12-01)
+
+- **Effect UI `9a74c82` builds the app:** the run list, the shell, queries (an infinite one among them), Commands, `HtmlSubscription.shortcuts`, the kit's `Combobox`, Router search, and Story, Scene, Play and Case tests under Vitest 5.1.2 on Node with no DOM. `effect-tsgo tsc` passes with `@effect/ui`, `@effect/ui-kit` and `@effect/ui-devtools` allowed as experimental and `effect/http` and `effect/reactivity` as unstable for `apps/web` (M3 decision 18).
+- **Effect's `HttpClient` refuses a relative URL outside a browser** (`InvalidUrlError` in Node): `Api` resolves `/api` against the page's origin.
+- **`DevToolsVite.plugin` serves the workbench** at `/__workbench/<Component>/<case>` from `*.cases.ts`, and starts DevTools' own server on port 4774 beside Vite's.
 
 ## Not yet verified
 

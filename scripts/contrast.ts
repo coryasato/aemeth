@@ -1,11 +1,11 @@
 // `bun run contrast`: computes the WCAG 2 contrast of every pair of color tokens that is read
-// as text or as a control's edge, in both themes, from docs/design/tokens.css. It exits 1 if a
+// as text or as a control's edge, in both themes, from apps/web/src/styles/tokens.css. It exits 1 if a
 // pair is under its minimum (4.5:1 for text, 3:1 for an edge or a fill against the page), if a
 // token is missing, or if a token in the file is in no pair, so a color cannot be added
 // unchecked. It changes nothing.
 import { join, resolve } from "node:path";
 
-const file = join(resolve(import.meta.dir, ".."), "docs/design/tokens.css");
+const file = join(resolve(import.meta.dir, ".."), "apps/web/src/styles/tokens.css");
 
 type Pair = { readonly front: string; readonly back: string; readonly min: number };
 
@@ -24,6 +24,8 @@ const pairs: ReadonlyArray<Pair> = [
   ...text("text-muted", grounds),
   ...text("accent", grounds),
   ...text("brand", grounds),
+  // On a control filled with the text's color.
+  ...text("strong-on-text", ["text"]),
   ...edge("border-strong", grounds),
   ...chip("running"),
   ...chip("waiting"),

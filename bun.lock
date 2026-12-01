@@ -51,8 +51,11 @@
         "effect": "4.1.7",
       },
       "devDependencies": {
+        "@effect/platform-node": "4.1.7",
         "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82",
+        "@effect/vitest": "4.1.7",
         "vite": "8.4.0",
+        "vitest": "5.1.2",
       },
     },
     "infra": {

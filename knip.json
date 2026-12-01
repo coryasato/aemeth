@@ -7,7 +7,7 @@
     "packages/*": {},
     "apps/*": {},
     "apps/web": {
-      "ignoreDependencies": ["@effect/ui", "@effect/ui-kit", "@effect/ui-devtools"]
+      "entry": ["src/**/*.cases.ts"]
     },
     "infra": {
       "entry": [

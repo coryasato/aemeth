@@ -41,7 +41,7 @@ The design session before M3 designed the run view and the builder on Effect UI 
 
 ### Visual system
 
-- **Tokens are Aemeth's own,** plain CSS custom properties with `light-dark()`, following the system's setting: [../design/tokens.css](../design/tokens.css), which M3 takes as it is. No Tailwind and no theme toggle (13). `bun run contrast` holds every pair to 4.5:1 for text and 3:1 for a control's edge.
+- **Tokens are Aemeth's own,** plain CSS custom properties with `light-dark()`, following the system's setting: [../design/tokens.css](../../apps/web/src/styles/tokens.css), which M3 takes as it is. *Moved in M3 Part D to [apps/web/src/styles/tokens.css](../../apps/web/src/styles/tokens.css), unchanged.* No Tailwind and no theme toggle (13). *Changed by the owner in M3 Part D: a switcher in the page's bar chooses the system's theme, light or dark ([M3 decision 22](../milestones/m3.md#decisions-made-in-this-spec)).* `bun run contrast` holds every pair to 4.5:1 for text and 3:1 for a control's edge.
 - **Two themes,** Obsidian and Vellum: warm neutrals, lapis for links, focus and selection, and brass for the seal and the wordmark only.
 - **Every state is a color, an icon and a word together.** `Failed` is red and `NeedsAttention` a solid red; violet is for undoing alone; succeeded and failed differ in lightness as well as hue (1, 27). A state is boxed only when it is loud: waiting for approval and needs attention (26).
 - **Type:** Helix Mono for everything operational and IBM Plex Sans for sentences of prose, at a 13px base in two weights, both served by Aemeth (15). Icons are Aemeth's own SVG functions after Tabler's outlines.

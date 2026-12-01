@@ -12,7 +12,7 @@ Most code in this repository is written by coding agents, so correctness has to 
 | Property tests | Inputs generated from the app's own Schemas | `packages/core` |
 | Path checking | The recipe validator, run against the six recipe fixtures | `packages/core` |
 | Run state machine | State-guided random event sequences against `transition`, invariants checked after each event | `packages/core` |
-| UI logic | Effect UI Story, Scene and Play tests ([decision 0011](decisions/0011-effect-ui.md)) | `apps/web` |
+| UI logic | Effect UI Story, Scene and Play tests ([decision 0011](decisions/0011-effect-ui.md)), and property tests of the pure functions in `apps/web/src/domain`. In `bun run test` since M3 Part D | `apps/web` |
 | Test quality | Stryker mutation testing | `packages/core` |
 | Dead code and dependencies | knip | Everything |
 | Import boundary | A check that `packages/core` imports no other workspace package | `packages/core` |

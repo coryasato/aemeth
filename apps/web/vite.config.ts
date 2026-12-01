@@ -1,3 +1,4 @@
+import { DevToolsVite } from "@effect/ui-devtools/node";
 import { Base64 } from "effect/encoding";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
@@ -42,8 +43,25 @@ const filesForTheWorker = (): Plugin => ({
 // The UI's build: `index.html` and one bundle with `packages/core` in it, under `assets/` with a
 // hash in every name, then all of it as `files.json` for the engine's Worker. Written to
 // `dist/ui`, as TypeScript's declarations go to `dist`.
+//
+// `vite` (`bun run dev`) serves the app with Effect UI's DevTools and its workbench of cases at
+// `/__workbench/`, and passes `/api` to the engine at `AEMETH_DEV_ENGINE`, such as the Worker
+// that `alchemy dev` runs (M3 decision 19).
 export default defineConfig({
-  plugins: [filesForTheWorker()],
+  plugins: [
+    filesForTheWorker(),
+    DevToolsVite.plugin({
+      workbench: { cases: "/src/**/*.cases.ts", setup: "/src/styles/app.css" },
+      // Over the seal, where it hides no control: the page's bars and footer have them all.
+      overlay: { position: "TopLeft" },
+    }),
+  ],
+  server: {
+    proxy:
+      process.env["AEMETH_DEV_ENGINE"] === undefined
+        ? {}
+        : { "/api": { target: process.env["AEMETH_DEV_ENGINE"], changeOrigin: true } },
+  },
   build: { outDir: "dist/ui", emptyOutDir: true },
   // Vite copies `public/` after the bundle is written, where `files.json` would not see it. A
   // file the Worker is to serve is imported instead, so that it is in the bundle and hashed.

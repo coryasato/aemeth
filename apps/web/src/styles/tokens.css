@@ -2,7 +2,7 @@
  * Aemeth's color tokens (docs/milestones/design.md, "Visual system"). Each is
  * light-dark(<Vellum>, <Obsidian>): the light value first, then the dark one. `bun run contrast`
  * reads this file and checks every pair that is read as text or as a control's edge.
- * M3 moves the file into apps/web as it is.
+ * Moved here from docs/design in M3 Part D, unchanged.
  */
 :root {
   color-scheme: light dark;
@@ -18,6 +18,12 @@
   /* Accent (lapis): links, focus, selection. Brand (brass): the seal and the wordmark only. */
   --accent: light-dark(#2b5bb8, #7a9cf5);
   --brand: light-dark(#8a6a1f, #c9a24b);
+  /*
+   * The words of a control filled with the text's color, such as "Start a run", under the
+   * pointer: a step further from the fill than its usual words, white in Vellum and black in
+   * Obsidian, so that the button seems to move and its fill stays as it is.
+   */
+  --strong-on-text: light-dark(#ffffff, #000000);
 
   /*
    * Run states: a state's text is read on the page, and on <state>-fill in a boxed chip.

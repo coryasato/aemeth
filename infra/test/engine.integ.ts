@@ -350,7 +350,8 @@ test.skipIf(local)(
       // Access turns them away; failing that, the Worker's own plain page does.
       expect([path, [302, 401, 403].includes(answer.status)]).toEqual([path, true]);
       expect(answer.text).not.toContain('type="module"');
-      expect(answer.text).not.toContain("data-loaded");
+      // The name of the app's door to the engine, which is in its bundle and in no refusal.
+      expect(answer.text).not.toContain("web/Api");
       if (refusedByEngine(answer)) {
         seenWithoutAccess += 1;
       }

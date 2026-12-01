@@ -55,6 +55,16 @@
             }
           },
           {
+            "include": ["apps/web/**/*.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "floatingEffect": "error"
+              },
+              "allowedExperimentalApis": ["@effect/ui", "@effect/ui-kit", "@effect/ui-devtools"],
+              "allowedUnstableApis": ["effect/http", "effect/reactivity", "@effect/vitest"]
+            }
+          },
+          {
             "include": ["apps/engine/**/*.ts"],
             "options": {
               "diagnosticSeverity": {
