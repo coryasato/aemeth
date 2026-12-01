@@ -4,12 +4,12 @@ import { recipeFiles } from "@aemeth/recipes";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import type { RunRow } from "./RunIndex";
-import indexSql from "../migrations/0001_runs.sql?raw";
 import sampleSql from "../sample/0001_sample.sql?raw";
 import { Engine } from "./Engine";
 import { RunLog } from "./RunLog";
 import type { Kit } from "./testing/kit";
 import { archiveBucket, finished, indexed, withEngine } from "./testing/kit";
+import { migrations, statementsOf } from "./testing/sqlIndex";
 
 // The restore drill on the in-memory engine, with its real blocks against the fake D1 API
 // (M2 Part D, D2 and D3 before the deploy): what the run does to the databases, and what it
@@ -29,16 +29,6 @@ const fakeOf = (kit: Kit): FakeD1 => {
   expect(kit.d1).toBeDefined();
   return kit.d1!;
 };
-
-/** A file of SQL, statement by statement. */
-const statementsOf = (sql: string) =>
-  sql
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("--"))
-    .join("\n")
-    .split(/;\n/u)
-    .map((statement) => statement.trim())
-    .filter((statement) => statement !== "");
 
 /** The seed of the sample database a stage that is thrown away has. */
 const sampleSeed = statementsOf(sampleSql);
@@ -60,12 +50,14 @@ const indexDatabase = (kit: Kit, change: (rows: Array<RunRow>) => void = () => {
     change(rows);
     const inserts = rows.map(
       (row) =>
-        `INSERT INTO runs VALUES (${[
+        `INSERT INTO runs (id, recipe_id, recipe_version, state, started_at, started_by, waiting_since, ended_at, archive_key, result) VALUES (${[
           row.id,
           row.recipe.id,
           row.recipe.version,
           row.state,
           row.startedAt,
+          row.startedBy,
+          row.waitingSince,
           row.endedAt,
           row.archiveKey,
           row.result === null ? null : JSON.stringify(row.result),
@@ -73,7 +65,7 @@ const indexDatabase = (kit: Kit, change: (rows: Array<RunRow>) => void = () => {
           .map(literal)
           .join(", ")})`,
     );
-    return yield* fakeOf(kit).seed("aemeth-index", [...statementsOf(indexSql), ...inserts]);
+    return yield* fakeOf(kit).seed("aemeth-index", [...migrations.flat(), ...inserts]);
   });
 
 /** Starts the drill on a seeded production database. */

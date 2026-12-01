@@ -2,13 +2,15 @@ import { recipeFiles } from "@aemeth/recipes";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as AlchemyCloudflareCluster from "@effect/platform-cloudflare/AlchemyCloudflareCluster";
 import { ALCHEMY_DEV } from "alchemy";
+import { Build } from "alchemy/Command";
 import { RuntimeContext } from "alchemy/RuntimeContext";
-import { drillBlocks } from "@aemeth/blocks";
-import { Cause, Config, Effect, Layer, Option, Redacted } from "effect";
+import { blockSpecs, drillBlocks } from "@aemeth/blocks";
+import uiBuild from "@aemeth/web/files";
+import { Cause, Config, Effect, Layer, Option, Redacted, Result } from "effect";
 import { Digest, SecureRandom, Signature } from "effect/crypto";
 import { FetchHttpClient, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Jwks } from "effect/jose";
-import { api, Caller, pathOf } from "../Api";
+import { api, Caller, pathOf, segmentsOf } from "../Api";
 import { Archive } from "../Archive";
 import type { AccessCheck } from "../caller";
 import { accessCheckOf, callerOf, certsOf } from "../caller";
@@ -17,10 +19,13 @@ import { makeD1Rest } from "../D1Rest";
 import { makeR2Rest } from "../R2Rest";
 import { RunIndex } from "../RunIndex";
 import { RunWorkflowLayer } from "../RunWorkflow";
+import type { FileAnswer, UiFile } from "../serving";
+import { appPage, fileAnswer, filesOf, freshCache, refusedPage, requestKind } from "../serving";
 import type { Offer } from "../services";
 import {
   Blocks,
   BlockServices,
+  Catalog,
   d1Offer,
   r2Offer,
   Recipes,
@@ -77,7 +82,31 @@ const props = Effect.gen(function* () {
     yield* Config.option(Config.Redacted("AEMETH_D1_TOKEN")),
     (secret) => Redacted.value(secret) !== "",
   );
-  const plain = { AEMETH_FIXTURES: kept ? "off" : "on", AEMETH_BUILD: build, AEMETH_ACCESS: team };
+  const ui = yield* Build("Ui", {
+    command: "bun run build",
+    cwd: web,
+    outdir: "dist/ui/files.json",
+    // What the bundle is made of: the app, and core, which it bundles. A change to either
+    // builds again; anything else reuses the last build.
+    memo: {
+      include: [
+        "src/**",
+        "index.html",
+        "package.json",
+        "vite.config.ts",
+        "../../packages/core/src/**",
+      ],
+      lockfile: true,
+    },
+  });
+  const plain = {
+    AEMETH_FIXTURES: kept ? "off" : "on",
+    AEMETH_BUILD: build,
+    AEMETH_ACCESS: team,
+    // The UI's build, which the Worker's bundle imports (`@aemeth/web/files`). Naming its hash
+    // here makes the build come first, and a new build a new deploy.
+    AEMETH_UI: ui.hash.output,
+  };
   const env = Option.match(d1Token, {
     onNone: () => plain,
     onSome: (secret) => ({ ...plain, AEMETH_D1_TOKEN: secret }),
@@ -107,6 +136,9 @@ const props = Effect.gen(function* () {
     },
   };
 });
+
+// A URL's path is percent-encoded, and a folder's name may hold a space.
+const web = decodeURIComponent(new URL("../../../web", import.meta.url).pathname);
 
 /**
  * Who is calling, or `None` if the request did not come through Access or its token does not
@@ -221,14 +253,34 @@ export default class EngineWorker extends Cloudflare.Worker<EngineWorker>()(
             return [d1Offer(yield* makeD1Rest(settings)), r2Offer(yield* makeR2Rest(settings))];
           }).pipe(Effect.provide(Layer.merge(FetchHttpClient.layer, Digest.layerWebCrypto)));
     const recipes = [...recipeFiles, ...(fixtures ? yield* fixtureRecipes : [])];
+    // Every declaration a page can show: the blocks with code, then the rest of the catalog.
+    const catalog = [
+      ...blocks.map((each) => each.spec),
+      ...(yield* Effect.orDie(Effect.fromResult(blockSpecs))),
+    ].filter(
+      (spec, place, all) =>
+        all.findIndex((other) => other.id === spec.id && other.version === spec.version) === place,
+    );
+
+    // The UI's files, which the Worker is bundled with and serves itself (M3 decision 1). A
+    // Worker with static assets would not be given `ctx.access`.
+    const ui = Result.getOrElse(filesOf(uiBuild), (problem) => {
+      // oxlint-disable-next-line no-console
+      console.error(problem);
+      return new Map<string, UiFile>();
+    });
 
     const index = indexOn(database, withHost);
     const services = Layer.mergeAll(
       Blocks.layer(blocks),
       Layer.succeed(
         Recipes,
-        Recipes.of({ find: (id) => Effect.sync(() => recipes.find((each) => each.id === id)) }),
+        Recipes.of({
+          find: (id) => Effect.sync(() => recipes.find((each) => each.id === id)),
+          list: Effect.succeed(recipes),
+        }),
       ),
+      Layer.succeed(Catalog, Catalog.of({ specs: catalog })),
       Layer.succeed(Archive, archive),
       Layer.succeed(RunIndex, index),
       Layer.effect(BlockServices)(
@@ -253,20 +305,66 @@ export default class EngineWorker extends Cloudflare.Worker<EngineWorker>()(
       ).pipe(Layer.provideMerge(services), Layer.provide(objectTracer)),
     });
 
+    const missing = HttpServerResponse.text("Not found.\n", {
+      status: 404,
+      headers: { "cache-control": freshCache },
+    });
+
+    /** A file of the UI, or the app's page, as `serving.ts` says to answer it. */
+    const served = (answer: FileAnswer) =>
+      answer._tag === "Missing"
+        ? missing
+        : HttpServerResponse.uint8Array(answer.file.bytes, {
+            contentType: answer.file.type,
+            headers: { "cache-control": answer.cacheControl },
+          });
+
     const handler = Effect.gen(function* () {
       const caller = yield* identity;
       const request = yield* HttpServerRequest.HttpServerRequest;
-      const segments = pathOf(request.url)
-        .split("/")
-        .filter((segment) => segment !== "");
-      if (fixtures && Option.isSome(caller) && segments[0] === "test") {
-        return yield* fixtureApi(request.method, segments);
-      }
-      return yield* Effect.provideService(
-        api,
-        Caller,
-        Caller.of({ identity: Effect.succeed(caller) }),
+      const kind = requestKind(
+        request.method,
+        pathOf(request.url),
+        Option.isSome(caller),
+        fixtures,
       );
+      switch (kind._tag) {
+        case "Api": {
+          return yield* Effect.provideService(
+            api,
+            Caller,
+            Caller.of({ identity: Effect.succeed(caller) }),
+          );
+        }
+        case "Refused": {
+          return HttpServerResponse.text(refusedPage, {
+            status: 403,
+            contentType: "text/html; charset=utf-8",
+            headers: { "cache-control": "no-store" },
+          });
+        }
+        case "Fixture": {
+          return yield* fixtureApi(request.method, segmentsOf(request.url));
+        }
+        case "NotAllowed": {
+          return HttpServerResponse.text("Only read here.\n", {
+            status: 405,
+            headers: { allow: "GET, HEAD", "cache-control": "no-store" },
+          });
+        }
+        case "IndexPage": {
+          return HttpServerResponse.redirect("/", {
+            status: 302,
+            headers: { "cache-control": "no-store" },
+          });
+        }
+        case "File": {
+          return served(fileAnswer(ui, pathOf(request.url)));
+        }
+        case "AppAddress": {
+          return served(appPage(ui));
+        }
+      }
     });
 
     // A defect is the engine's own fault. It is written to the Worker's log as text, which

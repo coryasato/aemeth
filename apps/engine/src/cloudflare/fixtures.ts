@@ -394,7 +394,7 @@ export const fixtureApi = (
       }
       const written = yield* archive.putOnce(key, planted.value.archive);
       const at = yield* Clock.currentTimeMillis;
-      yield* index.started({ runId: runId.value, recipe: plantedRecipe, at });
+      yield* index.started({ runId: runId.value, recipe: plantedRecipe, at, by: null });
       yield* index.ended({ runId: runId.value, state: planted.value.state, at, archiveKey: key });
       return HttpServerResponse.jsonUnsafe({ written });
     }

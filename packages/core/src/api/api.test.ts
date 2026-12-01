@@ -5,6 +5,7 @@ import {
   AcknowledgeRequest,
   ApproveRequest,
   AttentionResponse,
+  CountsQuery,
   CountsResponse,
   EventResponse,
   EventsQuery,
@@ -167,6 +168,12 @@ const cases: ReadonlyArray<{
   },
   { name: "RunsPage", schema: RunsPage, documents: [{ runs: everyRun, next: "x" }] },
   { name: "RunsPage, the last", schema: RunsPage, documents: [{ runs: [], next: null }] },
+  {
+    name: "CountsQuery",
+    schema: CountsQuery,
+    documents: [{ recipe: "restore-drill" }],
+    optional: ["recipe"],
+  },
   { name: "CountsResponse", schema: CountsResponse, documents: [{ counts }] },
   {
     name: "AttentionResponse",
@@ -397,6 +404,7 @@ const refusals: ReadonlyArray<Document> = [
   { error: "ApprovalRefused", reason: "AlreadyAnswered", step: "ok" },
   { error: "ApprovalRefused", reason: "NotAmongShown", step: "ok" },
   { error: "AcknowledgmentRefused", reason: "NotNeedsAttention" },
+  { error: "IndexUnavailable" },
 ];
 
 describe("Refusal", () => {

@@ -4,7 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./files": {
+      "types": "./src/files.d.ts",
+      "workerd": "./dist/ui/files.json",
+      "default": "./src/files.stub.json"
+    }
+  },
+  "scripts": {
+    "build": "vite build"
   },
   "dependencies": {
     "@aemeth/core": "workspace:*",
@@ -13,6 +21,7 @@
     "effect": "4.1.7"
   },
   "devDependencies": {
-    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82"
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82",
+    "vite": "8.4.0"
   }
 }

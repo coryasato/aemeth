@@ -1,8 +1,10 @@
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
 import { Archive, ArchiveFailed } from "../Archive";
-import { IndexFailed, RunIndex, RunRow } from "../RunIndex";
+import type { RunIndex } from "../RunIndex";
+import { IndexFailed } from "../RunIndex";
+import { indexOnSql } from "../RunIndexSql";
 
 /**
  * Runs a binding call where there is no request: a workflow's activity. Alchemy's binding
@@ -50,88 +52,22 @@ export const archiveOn = (
       ),
   });
 
-const Stored = Schema.Struct({
-  id: Schema.String,
-  recipe_id: Schema.String,
-  recipe_version: Schema.Finite,
-  state: Schema.String,
-  started_at: Schema.Finite,
-  ended_at: Schema.NullOr(Schema.Finite),
-  archive_key: Schema.NullOr(Schema.String),
-  result: Schema.NullOr(Schema.String),
-});
-const decodeStored = Schema.decodeUnknownEffect(Stored);
-const decodeRow = Schema.decodeUnknownEffect(RunRow);
-const decodeResult = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
-
-/** The index on a D1 database: the `runs` table of `migrations/0001_runs.sql`. */
+/**
+ * The index on a D1 database: the `runs` table of `migrations/`, with the SQL every index of the
+ * engine's shares (`indexOnSql`). Each statement is one prepared statement through the binding.
+ */
 export const indexOn = (
   database: Cloudflare.D1.QueryDatabaseClient,
   withHost: WithHost,
 ): RunIndex["Service"] =>
-  RunIndex.of({
-    started: ({ runId, recipe, at }) =>
-      database
-        .prepare(
-          "INSERT INTO runs (id, recipe_id, recipe_version, state, started_at) VALUES (?1, ?2, ?3, 'Running', ?4) ON CONFLICT (id) DO NOTHING",
-        )
-        .bind(runId, recipe.id, recipe.version, at)
-        .run()
-        .pipe(
-          Effect.asVoid,
-          failing((message) => new IndexFailed({ message })),
-          withHost,
-        ),
-    ended: ({ runId, state, at, archiveKey }) =>
-      database
-        .prepare("UPDATE runs SET state = ?2, ended_at = ?3, archive_key = ?4 WHERE id = ?1")
-        .bind(runId, state, at, archiveKey)
-        .run()
-        .pipe(
-          failing((message) => new IndexFailed({ message })),
-          // An update that changed no row recorded nothing: the run is not in the index.
-          Effect.flatMap((result) =>
-            result.meta.changes === 1
-              ? Effect.void
-              : Effect.fail(new IndexFailed({ message: `The index has no row for ${runId}.` })),
-          ),
-          withHost,
-        ),
-    record: ({ runId, result }) =>
-      database
-        .prepare("UPDATE runs SET result = ?2 WHERE id = ?1")
-        .bind(runId, JSON.stringify(result))
-        .run()
-        .pipe(
-          failing((message) => new IndexFailed({ message })),
-          Effect.flatMap((written) =>
-            written.meta.changes === 1
-              ? Effect.void
-              : Effect.fail(new IndexFailed({ message: `The index has no row for ${runId}.` })),
-          ),
-          withHost,
-        ),
-    find: (runId) =>
-      Effect.gen(function* () {
-        const found = yield* database
-          .prepare("SELECT * FROM runs WHERE id = ?1")
-          .bind(runId)
-          .first();
-        if (found === null) {
-          return undefined;
-        }
-        const row = yield* decodeStored(found);
-        return yield* decodeRow({
-          id: row.id,
-          recipe: { id: row.recipe_id, version: row.recipe_version },
-          state: row.state,
-          startedAt: row.started_at,
-          endedAt: row.ended_at,
-          archiveKey: row.archive_key,
-          result: row.result === null ? null : Option.getOrNull(decodeResult(row.result)),
-        });
-      }).pipe(
+  indexOnSql((statement, params) =>
+    database
+      .prepare(statement)
+      .bind(...params)
+      .all()
+      .pipe(
+        Effect.map((answer): ReadonlyArray<unknown> => answer.results),
         failing((message) => new IndexFailed({ message })),
         withHost,
       ),
-  });
+  );

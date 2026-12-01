@@ -1,6 +1,6 @@
 # infra
 
-The Alchemy stack that declares everything Aemeth deploys. In M2 that is the engine: the Worker, the four Durable Object classes of its cluster, the D1 index with its migrations, the R2 archive, and the Cloudflare Access application in front, with the service token CI calls it by. A stage that is thrown away also has the seeded sample database the restore drill runs on in the integration suite (`apps/engine/sample`). The web app joins in M3.
+The Alchemy stack that declares everything Aemeth deploys. That is the engine: the Worker, the four Durable Object classes of its cluster, the D1 index with its migrations, the R2 archive, and the Cloudflare Access application in front, with the service token CI calls it by. Since M3 Part C the Worker also serves the web app: a `Command.Build` of `apps/web` gives it its static assets, so a deploy builds the UI it ships. A stage that is thrown away also has the seeded sample database the restore drill runs on in the integration suite (`apps/engine/sample`).
 
 - `alchemy.run.ts`: the stack. The Worker and the resources it binds are declared beside the engine's code, in [`apps/engine/src/cloudflare`](../apps/engine/src/cloudflare); the stack puts them together and returns the Worker's URL, the service token, and the index's id and the archive bucket's name, which the drill of Aemeth's own index is given to drill the stage.
 - `test/engine.integ.ts`: the integration suite. It deploys the stack to a stage, drives the deployed engine over HTTP, and destroys the stage.

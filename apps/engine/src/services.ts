@@ -34,8 +34,22 @@ export class Blocks extends Context.Service<
  */
 export class Recipes extends Context.Service<
   Recipes,
-  { readonly find: (id: string) => Effect.Effect<unknown> }
+  {
+    readonly find: (id: string) => Effect.Effect<unknown>;
+    /** Every document, in the order the recipe list shows them. */
+    readonly list: Effect.Effect<ReadonlyArray<unknown>>;
+  }
 >()("@aemeth/engine/Recipes") {}
+
+/**
+ * Every block declaration a page can show (M3 decision 15): the whole catalog of
+ * `packages/blocks`, built or not, and on a stage that is thrown away the fixtures'. What a run
+ * is validated against is `Blocks`, the blocks with code.
+ */
+export class Catalog extends Context.Service<
+  Catalog,
+  { readonly specs: ReadonlyArray<BlockSpec> }
+>()("@aemeth/engine/Catalog") {}
 
 /**
  * One service the engine offers to blocks, made for the step that is about to run. A block gets

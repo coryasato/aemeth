@@ -104,6 +104,10 @@ export const ListRunsQuery = Schema.Struct({
 });
 export type ListRunsQuery = typeof ListRunsQuery.Type;
 
+/** `GET /api/runs/counts?recipe=`, once its search is read. */
+export const CountsQuery = Schema.Struct({ recipe: Schema.optionalKey(RecipeId) });
+export type CountsQuery = typeof CountsQuery.Type;
+
 /** One page of runs. `next` is null on the last page. */
 export const RunsPage = Schema.Struct({
   runs: Schema.Array(RunSummary),

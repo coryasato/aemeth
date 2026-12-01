@@ -26,7 +26,7 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 | `@cloudflare/oxlint-config` | 0.2.0 | Trial passed in M0 Part A, see [quality-rails.md](quality-rails.md) |
 | `oxfmt` | 0.81.0 | |
 | `vitest` | 5.1.2 | Runs on Node, not on the Bun runtime |
-| `vite` | 8.3.8 | Not pinned in any `package.json`: Vitest brings it in. 8.4.0 built the M3 spike with no plugin; `apps/web` pins the latest as a dependency of its own in M3 Part D |
+| `vite` | 8.4.0 | A dev dependency of `apps/web` since M3 Part C, which builds the UI with it and no plugin. Vitest brings in its own |
 | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner` | 10.1.1 | Needs the `tsconfigFile` workaround, an explicit `plugins` entry, and to run from the repository root, see [milestones/m0.md](milestones/m0.md) |
 | `knip` | 6.49.0 | Parses with oxc, independent of TypeScript |
 | `lefthook` | 2.2.4 | |

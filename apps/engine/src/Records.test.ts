@@ -1,7 +1,8 @@
-import type { Recipe } from "@aemeth/core";
+import type { Recipe, RunId } from "@aemeth/core";
+import { StepId } from "@aemeth/core";
 import { chain, edge, failed, recipe, step } from "@aemeth/core/testing";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { Archive, archiveKey, archiveText, replayArchive } from "./Archive";
 import { Engine } from "./Engine";
@@ -19,6 +20,7 @@ import {
 } from "./testing/kit";
 
 const by = "ada@example.com";
+const stepId = Schema.decodeSync(StepId);
 
 /** `a` (has an undo) → gate `ok` → `b`, then `f` whatever happened. */
 const gated: Recipe = recipe({
@@ -57,6 +59,112 @@ const start = (kit: Kit, document: Recipe) =>
 /** Moves the clock on by more than a sixth of all the waits between tries of a write. */
 const indexedSoon = TestClock.adjust("10 minutes");
 
+/** The run's row, once the run is at its gate and the index has caught up. */
+const waitingRow = (kit: Kit, runId: RunId) =>
+  Effect.gen(function* () {
+    const events = yield* waiting(runId);
+    yield* settle;
+    const opened = events.find((event) => event._tag === "GateOpened");
+    expect(kit.index.get(runId)).toMatchObject({
+      state: "WaitingForApproval",
+      waitingSince: opened?.at,
+    });
+  });
+
+describe("the index's word on a run at a gate", () => {
+  it.effect.each([
+    [
+      "approved",
+      (runId: RunId) =>
+        Effect.flatMap(Engine, (engine) => engine.approve(runId, stepId("ok"), by, {})),
+    ],
+    [
+      "denied",
+      (runId: RunId) => Effect.flatMap(Engine, (engine) => engine.deny(runId, stepId("ok"), by)),
+    ],
+    ["cancelled", (runId: RunId) => Effect.flatMap(Engine, (engine) => engine.cancel(runId, by))],
+  ] as const)("is that it waits, and no longer once it is %s", ([, answer]) =>
+    withEngine((kit) =>
+      Effect.gen(function* () {
+        const runId = yield* start(kit, gated);
+        yield* waitingRow(kit, runId);
+        // Held between the wake and the next step, to see the row in between.
+        let seen: unknown;
+        kit.behaviour = (execution) =>
+          Effect.sync(() => {
+            seen ??= kit.index.get(runId);
+          }).pipe(Effect.andThen(Effect.succeed(fitting(execution.block))));
+        yield* answer(runId);
+        yield* finished(runId);
+        expect(seen).toMatchObject({ state: "Running", waitingSince: null });
+        const row = yield* indexed(kit, runId);
+        expect(row.waitingSince).toBeNull();
+      }),
+    ),
+  );
+
+  it.effect("waits on through a wake that was lost, and stops once a read gives it again", () =>
+    withEngine((kit) =>
+      Effect.gen(function* () {
+        const engine = yield* Engine;
+        const runId = yield* start(kit, gated);
+        yield* waitingRow(kit, runId);
+        // The Worker dies between the approval and the wake: the run sleeps on, and so does
+        // its row, until the next contact wakes it.
+        kit.wakesToLose = 1;
+        yield* engine.approve(runId, stepId("ok"), by, {});
+        yield* settle;
+        expect(kit.index.get(runId)?.state).toBe("WaitingForApproval");
+        yield* engine.read(runId);
+        yield* finished(runId);
+        expect(yield* indexed(kit, runId)).toMatchObject({
+          state: "Succeeded",
+          waitingSince: null,
+        });
+      }),
+    ),
+  );
+
+  it.effect("goes on past its gate when the index cannot be told of the wait or the wake", () =>
+    withEngine((kit) =>
+      Effect.gen(function* () {
+        const engine = yield* Engine;
+        // Away for good: every write of a wait or a wake fails.
+        kit.noteFaults = 1000;
+        const runId = yield* start(kit, gated);
+        yield* waiting(runId);
+        yield* settle;
+        // The wait was not written: the list is behind, and the run is not held up by it.
+        expect(kit.index.get(runId)?.state).toBe("Running");
+        yield* engine.approve(runId, stepId("ok"), by, {});
+        const events = yield* finished(runId);
+        expect(events.at(-1)?._tag).toBe("RunSucceeded");
+        expect(yield* indexed(kit, runId)).toMatchObject({
+          state: "Succeeded",
+          waitingSince: null,
+        });
+        // Each was tried once, and the wait once more when the workflow replays after its wake:
+        // a failed activity is run again on replay. Never the hour of retries a record gets.
+        expect(1000 - kit.noteFaults).toBe(3);
+        expect(yield* workflowOutcome(runId)).toBe("Complete");
+      }),
+    ),
+  );
+
+  it.effect("names who started a run, as its RunStarted does", () =>
+    withEngine((kit) =>
+      Effect.gen(function* () {
+        const engine = yield* Engine;
+        kit.recipes.set(line.id, line);
+        const runId = yield* engine.start(line.id, {}, by);
+        const events = yield* finished(runId);
+        expect(events[0]).toMatchObject({ _tag: "RunStarted", by });
+        expect((yield* indexed(kit, runId)).startedBy).toBe(by);
+      }),
+    ),
+  );
+});
+
 describe("the index and the archive", () => {
   it.effect("the index has a run from its start, and its end and archive once it is over", () =>
     withEngine((kit) =>
@@ -64,14 +172,19 @@ describe("the index and the archive", () => {
         const engine = yield* Engine;
         const runId = yield* start(kit, gated);
         const before = yield* waiting(runId);
+        yield* settle;
+        // At the gate the row says the run waits, and since the gate opened (M3, C1).
         expect(kit.index.get(runId)).toEqual({
           id: runId,
           recipe: { id: "gated", version: 1 },
-          state: "Running",
+          state: "WaitingForApproval",
           startedAt: before[0]?.at,
+          startedBy: null,
+          waitingSince: before.find((event) => event._tag === "GateOpened")?.at,
           endedAt: null,
           archiveKey: null,
           result: null,
+          acknowledged: null,
         });
         expect(kit.archive.size).toBe(0);
 
@@ -80,6 +193,7 @@ describe("the index and the archive", () => {
         const row = yield* indexed(kit, runId);
         expect(row).toMatchObject({
           state: "Succeeded",
+          waitingSince: null,
           endedAt: events.at(-1)?.at,
           archiveKey: `runs/${runId}.json`,
         });

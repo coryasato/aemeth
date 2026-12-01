@@ -29,6 +29,11 @@ export const Refusal = Schema.Union([
     reason: Schema.Literals(["NotAGate", "OutputsDoNotFit", "AlreadyAnswered", "NotAmongShown"]),
     step: Schema.String,
   }),
+  /**
+   * The index of runs could not be read or written, or holds a row the engine did not write so.
+   * Nothing was changed; asking again later may work.
+   */
+  Schema.Struct({ error: Schema.Literal("IndexUnavailable") }),
   /** Only a run that needs attention is acknowledged. */
   Schema.Struct({
     error: Schema.Literal("AcknowledgmentRefused"),

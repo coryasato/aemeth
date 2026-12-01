@@ -78,7 +78,7 @@ const finalStates = new Set(["Succeeded", "Failed", "Cancelled", "NeedsAttention
 /** Starts the drill of Aemeth's own index on `operator` against `target`, and waits for its end. */
 const drill = (operator: Outputs, target: Outputs) =>
   Effect.gen(function* () {
-    const started = yield* call(operator, "POST", "/runs", {
+    const started = yield* call(operator, "POST", "/api/runs", {
       recipe: "aemeth-restore-drill",
       inputs: {
         production: { kind: "cloudflare.d1.database", id: target.indexId },
@@ -86,7 +86,7 @@ const drill = (operator: Outputs, target: Outputs) =>
       },
     });
     const { runId } = yield* read(StartedResponse, started);
-    const state = yield* Effect.flatMap(call(operator, "GET", `/runs/${runId}`), (answer) =>
+    const state = yield* Effect.flatMap(call(operator, "GET", `/api/runs/${runId}`), (answer) =>
       Effect.map(read(RunResponse, answer), (run) => run.state._tag),
     ).pipe(
       Effect.repeat({
@@ -96,7 +96,7 @@ const drill = (operator: Outputs, target: Outputs) =>
       }),
     );
     const { events } = yield* Effect.flatMap(
-      call(operator, "GET", `/runs/${runId}/events`),
+      call(operator, "GET", `/api/runs/${runId}/events`),
       (answer) => read(EventsResponse, answer),
     );
     return { runId, state, events };

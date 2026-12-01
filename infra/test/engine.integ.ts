@@ -1,5 +1,15 @@
 import type { RunEvent } from "@aemeth/core";
-import { EventResponse, EventsResponse, own, RunResponse, StartedResponse } from "@aemeth/core";
+import {
+  AttentionResponse,
+  CountsResponse,
+  EventResponse,
+  EventsResponse,
+  Me,
+  own,
+  RunResponse,
+  RunsPage,
+  StartedResponse,
+} from "@aemeth/core";
 import { archiveText, replayArchive } from "@aemeth/engine";
 import { Planted, RecordResponse, StepMarks } from "@aemeth/engine/cloudflare";
 import * as Cloudflare from "@alchemy.run/cloudflare";
@@ -67,7 +77,13 @@ afterAll(
   ),
 );
 
-type Answer = { readonly status: number; readonly text: string; readonly location: string };
+type Answer = {
+  readonly status: number;
+  readonly text: string;
+  readonly location: string;
+  readonly contentType: string;
+  readonly cacheControl: string;
+};
 
 /** One request to the deployed engine, as it is answered. With `anonymous`, without the token. */
 const once = (
@@ -98,9 +114,18 @@ const once = (
       status: response.status,
       text: yield* response.text,
       location: response.headers["location"] ?? "",
+      contentType: response.headers["content-type"] ?? "",
+      cacheControl: response.headers["cache-control"] ?? "",
     };
     return answer;
   });
+
+/**
+ * Whether the engine itself turned the request away for having no identity, and not Access: the
+ * API's `NoIdentity`, or the Worker's plain page anywhere else (M3, "Serving").
+ */
+const refusedByEngine = (answer: Answer): boolean =>
+  answer.text.includes("NoIdentity") || answer.text.includes("You do not have access to Aemeth");
 
 /**
  * Whether Cloudflare answered for a Worker it could not run: its own error page, not the
@@ -113,7 +138,7 @@ const cloudflareError = (answer: Answer): boolean =>
 /**
  * One request to the deployed engine. Access is not always in front of the Worker: for some
  * seconds after a stage is created, and now and then around a deploy, a request arrives with no
- * identity, and the engine itself refuses it (`NoIdentity`). That is the engine doing its part;
+ * identity, and the engine itself refuses it (`refusedByEngine`). That is the engine doing its part;
  * for a caller with the token it means "not yet", so it is asked again, for up to a minute. So
  * is Cloudflare's own error page around a deploy, to a read: a write it cut off may have landed.
  */
@@ -123,18 +148,21 @@ const call: typeof once = (method, path, options = {}) =>
       schedule: Schedule.spaced("2 seconds"),
       until: (answer) =>
         options.anonymous === true ||
-        (!answer.text.includes("NoIdentity") && !(method === "GET" && cloudflareError(answer))),
+        (!refusedByEngine(answer) && !(method === "GET" && cloudflareError(answer))),
       times: 30,
     }),
   );
+
+/** What a request that got no answer at all, such as a connection reset, is counted as. */
+const noAnswer: Answer = { status: 0, text: "", location: "", contentType: "", cacheControl: "" };
 
 /**
  * Asks for a run that does not exist, every three seconds, until the answer is the one wanted.
  * Fails, saying what was waited for, if three minutes pass without it.
  */
 const asked = (waitingFor: string, anonymous: boolean, done: (answer: Answer) => boolean) =>
-  call("GET", "/runs/00000000000000000000000000", { anonymous }).pipe(
-    Effect.orElseSucceed((): Answer => ({ status: 0, text: "", location: "" })),
+  call("GET", "/api/runs/00000000000000000000000000", { anonymous }).pipe(
+    Effect.orElseSucceed(() => noAnswer),
     Effect.tap((answer) =>
       Effect.logInfo(`Waiting for ${waitingFor}: ${answer.status} ${answer.text.slice(0, 80)}`),
     ),
@@ -153,19 +181,40 @@ const asked = (waitingFor: string, anonymous: boolean, done: (answer: Answer) =>
 // A new stage is not ready the moment it is deployed. Its hostname answers 404 or 5xx for a
 // moment; and Access is not in force the moment its application exists: for some seconds a
 // request reaches the Worker with no identity, and the engine itself refuses it (`NoIdentity`).
-// The suite waits until Access turns a stranger away and the engine answers the service token.
+// The suite waits until Access turns a stranger away and the engine answers the service token,
+// five times in a row.
 const ready = beforeAll(
   Effect.gen(function* () {
     if (!local) {
       yield* asked(
         "Access turning a stranger away",
         true,
-        (answer) => [302, 401, 403].includes(answer.status) && !answer.text.includes("NoIdentity"),
+        (answer) => [302, 401, 403].includes(answer.status) && !refusedByEngine(answer),
       );
     }
     yield* asked("the engine answering the service token", false, (answer) =>
       answer.text.includes("RunNotFound"),
     );
+    // One good answer is not yet a stage that stays up: for some seconds after it is made, its
+    // hostname can still answer Cloudflare's "not found", or the Worker a defect while its
+    // Durable Objects come up. Five answers in a row, two seconds apart, from the API and the
+    // app's page, before any test.
+    let inARow = 0;
+    for (let asks = 0; inARow < 5; asks += 1) {
+      if (asks >= 90) {
+        return yield* Effect.die(new Error("The stage never answered five times in a row."));
+      }
+      const api = yield* once("GET", "/api/runs/00000000000000000000000000").pipe(
+        Effect.orElseSucceed(() => noAnswer),
+      );
+      const page = yield* once("GET", "/").pipe(Effect.orElseSucceed(() => noAnswer));
+      const steady = api.text.includes("RunNotFound") && page.status === 200;
+      inARow = steady ? inARow + 1 : 0;
+      if (!steady) {
+        yield* Effect.logInfo(`Waiting for the stage to stay up: ${api.status}, ${page.status}`);
+      }
+      yield* Effect.sleep("2 seconds");
+    }
   }),
   { timeout: 400_000 },
 );
@@ -178,13 +227,15 @@ const read = <A, I>(schema: Schema.Codec<A, I>, answer: Answer) =>
 
 const eventsOf = (runId: string) =>
   Effect.map(
-    Effect.flatMap(call("GET", `/runs/${runId}/events`), (answer) => read(EventsResponse, answer)),
+    Effect.flatMap(call("GET", `/api/runs/${runId}/events`), (answer) =>
+      read(EventsResponse, answer),
+    ),
     ({ events }) => events,
   );
 
 const stateOf = (runId: string) =>
   Effect.map(
-    Effect.flatMap(call("GET", `/runs/${runId}`), (answer) => read(RunResponse, answer)),
+    Effect.flatMap(call("GET", `/api/runs/${runId}`), (answer) => read(RunResponse, answer)),
     ({ state }) => state._tag,
   );
 
@@ -206,7 +257,7 @@ const until = (runId: string, wanted: string, minutes: number) =>
 const start = (workFor: number) =>
   Effect.map(
     Effect.flatMap(
-      call("POST", "/runs", { body: { recipe: "test-gated", inputs: { workFor } } }),
+      call("POST", "/api/runs", { body: { recipe: "test-gated", inputs: { workFor } } }),
       (answer) => read(StartedResponse, answer),
     ),
     ({ runId }) => runId,
@@ -214,7 +265,7 @@ const start = (workFor: number) =>
 
 const approve = (runId: string) =>
   Effect.map(
-    Effect.flatMap(call("POST", `/runs/${runId}/gates/ok/approve`), (answer) =>
+    Effect.flatMap(call("POST", `/api/runs/${runId}/gates/ok/approve`), (answer) =>
       read(EventResponse, answer),
     ),
     ({ event }) => event,
@@ -252,7 +303,7 @@ test.skipIf(local)(
     yield* ready;
     const answers: Array<Answer> = [];
     for (let asked = 0; asked < 10; asked += 1) {
-      answers.push(yield* call("GET", "/runs/00000000000000000000000000", { anonymous: true }));
+      answers.push(yield* call("GET", "/api/runs/00000000000000000000000000", { anonymous: true }));
       yield* Effect.sleep("1 second");
     }
     for (const answer of answers) {
@@ -261,7 +312,7 @@ test.skipIf(local)(
       expect(answer.text).not.toContain("RunNotFound");
     }
     // Access itself answered: a person is sent to its login page, or shown its error page.
-    const byAccess = answers.filter((answer) => !answer.text.includes("NoIdentity"));
+    const byAccess = answers.filter((answer) => !refusedByEngine(answer));
     expect(byAccess.length).toBeGreaterThan(0);
     for (const answer of byAccess) {
       expect(`${answer.location} ${answer.text}`).toMatch(
@@ -277,14 +328,125 @@ test.skipIf(local)(
 test(
   "the service token reaches the API",
   Effect.gen(function* () {
-    const missing = yield* call("GET", "/runs/00000000000000000000000000");
+    const missing = yield* call("GET", "/api/runs/00000000000000000000000000");
     expect([missing.status, JSON.parse(missing.text)]).toEqual([
       404,
       { error: "RunNotFound", runId: "00000000000000000000000000" },
     ]);
-    const unknown = yield* call("POST", "/runs", { body: { recipe: "no-such-recipe" } });
+    const unknown = yield* call("POST", "/api/runs", { body: { recipe: "no-such-recipe" } });
     expect(unknown.status).toBe(404);
     expect(unknown.text).toContain('"reason":"RecipeNotFound"');
+  }),
+);
+
+test.skipIf(local)(
+  "a stranger gets no file of the app, at its page, at an app address or under /assets",
+  Effect.gen(function* () {
+    yield* ready;
+    const page = yield* call("GET", "/");
+    const bundle = /src="(\/assets\/[^"]+\.js)"/u.exec(page.text)?.[1] ?? "/assets/missing.js";
+    for (const path of ["/", "/index.html", "/runs/01KB7RUN", bundle, "/favicon.ico"]) {
+      const answer = yield* once("GET", path, { anonymous: true });
+      // Access turns them away; failing that, the Worker's own plain page does.
+      expect([path, [302, 401, 403].includes(answer.status)]).toEqual([path, true]);
+      expect(answer.text).not.toContain('type="module"');
+      expect(answer.text).not.toContain("data-loaded");
+      if (refusedByEngine(answer)) {
+        seenWithoutAccess += 1;
+      }
+    }
+  }),
+);
+
+test(
+  "the service token gets the app's page at any address, its bundle, and a 404 for a missing file",
+  Effect.gen(function* () {
+    const page = yield* call("GET", "/");
+    expect([page.status, page.contentType, page.cacheControl]).toEqual([
+      200,
+      expect.stringContaining("text/html"),
+      "no-cache",
+    ]);
+    expect(page.text).toContain('<script type="module"');
+    const bundle = /src="(\/assets\/[^"]+\.js)"/u.exec(page.text)?.[1];
+    expect(bundle).toMatch(/^\/assets\/index-[A-Za-z0-9_-]{8,}\.js$/u);
+
+    // An address of the app is its page, whatever the route.
+    for (const path of ["/runs/x", "/runs/01KB7RUN?start", "/recipes/restore-drill"]) {
+      const answer = yield* call("GET", path);
+      expect([path, answer.status, answer.cacheControl, answer.text]).toEqual([
+        path,
+        200,
+        "no-cache",
+        page.text,
+      ]);
+    }
+    const script = yield* call("GET", bundle ?? "");
+    expect([script.status, script.contentType, script.cacheControl]).toEqual([
+      200,
+      expect.stringMatching(/javascript/u),
+      "public, max-age=31536000, immutable",
+    ]);
+    for (const path of ["/assets/gone-1a2b3c4d.js", "/missing.png", "/runs/x/old.js"]) {
+      const answer = yield* call("GET", path);
+      expect([path, answer.status, answer.text]).toEqual([path, 404, "Not found.\n"]);
+    }
+    const redirect = yield* call("GET", "/index.html");
+    expect([redirect.status, redirect.location, redirect.cacheControl]).toEqual([
+      302,
+      "/",
+      "no-store",
+    ]);
+    const me = yield* Effect.flatMap(call("GET", "/api/me"), (answer) => read(Me, answer));
+    expect(me.kind).toBe("ServiceToken");
+    // The routes of M2 are under /api now, and nowhere else.
+    const old = yield* call("GET", "/runs/00000000000000000000000000");
+    expect(old.text).toBe(page.text);
+    // A write to one of them starts nothing and says so.
+    const write = yield* call("POST", "/runs", { body: { recipe: "test-gated" } });
+    expect(write.status).toBe(405);
+  }),
+);
+
+test(
+  "the lists say a run waits at its gate and who started it, and no longer once it is answered",
+  Effect.gen(function* () {
+    const runId = yield* start(0);
+    yield* until(runId, "WaitingForApproval", 2);
+    const me = (yield* Effect.flatMap(call("GET", "/api/me"), (answer) => read(Me, answer))).actor;
+    const listed = (path: string) =>
+      Effect.flatMap(call("GET", path), (answer) => read(RunsPage, answer));
+    // The index is written by the run's workflow, a moment after its log.
+    const waiting = yield* listed(`/api/runs?id=${runId}`).pipe(
+      Effect.repeat({
+        schedule: Schedule.spaced("2 seconds"),
+        until: (page) => page.runs[0]?.state === "WaitingForApproval",
+        times: 30,
+      }),
+    );
+    expect(waiting.runs).toEqual([
+      expect.objectContaining({ runId, state: "WaitingForApproval", startedBy: me }),
+    ]);
+    const attention = yield* Effect.flatMap(call("GET", "/api/runs/attention"), (answer) =>
+      read(AttentionResponse, answer),
+    );
+    expect(attention.runs.map((run) => run.runId)).toContain(runId);
+
+    yield* approve(runId);
+    yield* until(runId, "Succeeded", 3);
+    const ended = yield* listed(`/api/runs?id=${runId}`).pipe(
+      Effect.repeat({
+        schedule: Schedule.spaced("2 seconds"),
+        until: (page) => page.runs[0]?.state === "Succeeded",
+        times: 30,
+      }),
+    );
+    expect(ended.runs).toEqual([expect.objectContaining({ runId, state: "Succeeded" })]);
+    const counts = yield* Effect.flatMap(
+      call("GET", "/api/runs/counts?recipe=test-gated"),
+      (answer) => read(CountsResponse, answer),
+    );
+    expect(counts.counts.Succeeded).toBeGreaterThan(0);
   }),
 );
 
@@ -328,7 +490,7 @@ test.skipIf(local)(
     if (sampleId === undefined) {
       return yield* Effect.die(new Error("The stage has no sample database."));
     }
-    const started = yield* call("POST", "/runs", {
+    const started = yield* call("POST", "/api/runs", {
       body: {
         recipe: "restore-drill",
         inputs: { production: { kind: "cloudflare.d1.database", id: sampleId } },
@@ -378,8 +540,8 @@ test.skipIf(local)(
     const shown = [
       record.archive ?? "",
       JSON.stringify(record.row),
-      (yield* call("GET", `/runs/${runId}`)).text,
-      (yield* call("GET", `/runs/${runId}/events`)).text,
+      (yield* call("GET", `/api/runs/${runId}`)).text,
+      (yield* call("GET", `/api/runs/${runId}/events`)).text,
     ].join("\n");
     expect(shown).not.toMatch(/cloudflarestorage|X-Amz-|https:/u);
   }),
@@ -398,21 +560,24 @@ test(
     // Straight after a deploy is when Access may not be in front: count it, and see that a
     // stranger is refused either way.
     for (let asked = 0; asked < (local ? 0 : 5); asked += 1) {
-      const stranger = yield* once("GET", `/runs/${runId}`, { anonymous: true });
+      const stranger = yield* once("GET", `/api/runs/${runId}`, { anonymous: true });
       expect([302, 401, 403]).toContain(stranger.status);
       expect(stranger.text).not.toContain("WaitingForApproval");
-      if (stranger.text.includes("NoIdentity")) {
+      if (refusedByEngine(stranger)) {
         seenWithoutAccess += 1;
       }
     }
     expect(yield* stateOf(runId)).toBe("WaitingForApproval");
     const before = yield* call("GET", `/test/runs/${runId}/record`);
-    expect((yield* read(RecordResponse, before)).row).toMatchObject({
+    const waitingRow = (yield* read(RecordResponse, before)).row;
+    expect(waitingRow).toMatchObject({
       id: runId,
       recipe: { id: "test-gated", version: 1 },
-      state: "Running",
+      // Since M3 the index says a run at its gate waits, and since when.
+      state: "WaitingForApproval",
       archiveKey: null,
     });
+    expect(waitingRow?.waitingSince).toBeTypeOf("number");
 
     const approval = yield* approve(runId);
     expect(approval).toMatchObject({ _tag: "ApprovalGranted", step: "ok" });
@@ -515,7 +680,7 @@ const startHeld = (fault: unknown) =>
     if (sampleId === undefined) {
       return yield* Effect.die(new Error("The stage has no sample database."));
     }
-    const started = yield* call("POST", "/runs", {
+    const started = yield* call("POST", "/api/runs", {
       body: {
         recipe: "test-drill",
         inputs: { production: { kind: "cloudflare.d1.database", id: sampleId } },
@@ -526,7 +691,7 @@ const startHeld = (fault: unknown) =>
     yield* until(runId, "WaitingForApproval", 2);
     const set = yield* call("POST", `/test/runs/${runId}/fault`, { body: fault });
     expect([set.status, set.text]).toEqual([200, '{"written":true}']);
-    const approved = yield* call("POST", `/runs/${runId}/gates/hold/approve`);
+    const approved = yield* call("POST", `/api/runs/${runId}/gates/hold/approve`);
     expect(approved.status).toBe(200);
     return runId;
   });
@@ -762,7 +927,7 @@ const AemethResult = Schema.Struct({ runsChecked: Schema.NullOr(Schema.Int) });
 /** Starts the drill of Aemeth's own index against this stage's index and archive. */
 const startAemethDrill = Effect.gen(function* () {
   const { indexId, archiveBucket } = yield* stack;
-  const started = yield* call("POST", "/runs", {
+  const started = yield* call("POST", "/api/runs", {
     body: {
       recipe: "aemeth-restore-drill",
       inputs: {

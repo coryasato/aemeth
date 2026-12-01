@@ -11,6 +11,7 @@
     "@aemeth/blocks": "workspace:*",
     "@aemeth/core": "workspace:*",
     "@aemeth/recipes": "workspace:*",
+    "@aemeth/web": "workspace:*",
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
     "@effect/platform-bun": "4.1.7",
     "@effect/platform-cloudflare": "4.1.7",

@@ -1115,9 +1115,9 @@ describe("the engine, on the in-memory workflow engine", () => {
             );
             kit.recipes.set("not-a-recipe", { format: 9 });
             const refusal = (id: string, inputs: Parameters<typeof engine.start>[1]) =>
-              Effect.map(Effect.flip(engine.start(id, inputs)), ({ _tag, reason }) => [
-                _tag,
-                reason,
+              Effect.map(Effect.flip(engine.start(id, inputs)), (refused) => [
+                refused._tag,
+                refused._tag === "RunRefused" ? refused.reason : undefined,
               ]);
             expect(yield* refusal("nowhere", {})).toEqual(["RunRefused", "RecipeNotFound"]);
             expect(yield* refusal("unknown-block", {})).toEqual(["RunRefused", "RecipeInvalid"]);
@@ -1131,9 +1131,8 @@ describe("the engine, on the in-memory workflow engine", () => {
               "RunRefused",
               "InputsInvalid",
             ]);
-            const detail = yield* Effect.map(
-              Effect.flip(engine.start("undoing", {})),
-              (refused) => refused.detail,
+            const detail = yield* Effect.map(Effect.flip(engine.start("undoing", {})), (refused) =>
+              refused._tag === "RunRefused" ? refused.detail : "",
             );
             expect(JSON.parse(detail)).toEqual([{ _tag: "InputMissing", name: "things" }]);
             expect(kit.executions).toEqual([]);

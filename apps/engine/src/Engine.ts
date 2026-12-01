@@ -1,13 +1,17 @@
-import type { EventRejected, RunEvent, RunId, RunState, StepId } from "@aemeth/core";
+import type { EventRejected, Recipe, RunEvent, RunId, RunState, StepId } from "@aemeth/core";
 import {
   Actor,
   inputProblems,
   Inputs,
+  inputsOf,
   namesOf,
+  notAmongShown,
   Outputs,
   own,
+  validate,
   validateDocument,
   valueFits,
+  valuesOf,
 } from "@aemeth/core";
 import { Context, Effect, Layer, Option, Result, Schema } from "effect";
 import type { WorkflowEngine } from "effect/workflow";
@@ -30,14 +34,15 @@ export class RunRefused extends Schema.TaggedError<RunRefused, { readonly brand:
 
 /**
  * An approval or a denial that was not recorded: the step is not a gate, what was approved does
- * not fit it, or the gate already has a different answer.
+ * not fit it, holds a value the gate was not shown (M3 decision 8), or the gate already has a
+ * different answer.
  */
 export class ApprovalRefused extends Schema.TaggedError<
   ApprovalRefused,
   { readonly brand: unique symbol }
 >()("ApprovalRefused", {
   /** `AlreadyAnswered`: the gate was closed before, by someone else or with something else. */
-  reason: Schema.Literals(["NotAGate", "OutputsDoNotFit", "AlreadyAnswered"]),
+  reason: Schema.Literals(["NotAGate", "OutputsDoNotFit", "NotAmongShown", "AlreadyAnswered"]),
   step: Schema.String,
 }) {}
 
@@ -84,11 +89,15 @@ export class Waker extends Context.Service<
 export class Engine extends Context.Service<
   Engine,
   {
-    /** Starts a run of a recipe and returns its id. The run goes on by itself from there. */
+    /**
+     * Starts a run of a recipe and returns its id. The run goes on by itself from there. `by`,
+     * who asked, goes into `RunStarted`.
+     */
     readonly start: (
       recipeId: string,
       inputs: { readonly [name: string]: Schema.Json },
-    ) => Effect.Effect<RunId, RunRefused>;
+      by?: string,
+    ) => Effect.Effect<RunId, RunRefused | ActorRefused>;
     /** Records who approved a gate and what they approved, and lets the run go on. */
     readonly approve: (
       runId: RunId,
@@ -111,6 +120,8 @@ export class Engine extends Context.Service<
      * was lost is given again, and a run that was recorded and never set going is set going.
      */
     readonly read: (runId: RunId) => Effect.Effect<RunRecord, RunNotFound>;
+    /** The recipe document the run started with, which it keeps whatever the bundle holds later. */
+    readonly recipe: (runId: RunId) => Effect.Effect<Recipe, RunNotFound>;
   }
 >()("@aemeth/engine/Engine") {}
 
@@ -233,7 +244,8 @@ export const layer: Layer.Layer<
       });
 
     return Engine.of({
-      start: Effect.fnUntraced(function* (recipeId, inputs) {
+      start: Effect.fnUntraced(function* (recipeId, inputs, caller) {
+        const by = caller === undefined ? undefined : yield* actorOf(caller);
         const document = yield* recipes.find(recipeId);
         if (document === undefined) {
           return yield* refused("RecipeNotFound", recipeId);
@@ -251,7 +263,13 @@ export const layer: Layer.Layer<
         yield* log.open(runId, valid.success.recipe);
         // The log was opened a line above, and a new log takes `RunStarted`.
         yield* Effect.orDie(
-          log.append(runId, { _tag: "RunStarted", inputs: given.success }, "started"),
+          log.append(
+            runId,
+            by === undefined
+              ? { _tag: "RunStarted", inputs: given.success }
+              : { _tag: "RunStarted", inputs: given.success, by },
+            "started",
+          ),
         );
         yield* drive(runId);
         return runId;
@@ -275,6 +293,28 @@ export const layer: Layer.Layer<
         if (!fits || Result.isFailure(approved)) {
           return yield* new ApprovalRefused({ reason: "OutputsDoNotFit", step });
         }
+        const { events } = yield* log.read(runId);
+        // A gate that has not opened has shown nothing yet: the log refuses the answer, and says
+        // why, when it is appended below.
+        const opened = events.some((event) => event._tag === "GateOpened" && event.step === step);
+        if (namesOf(spec.draws).length > 0 && node?._tag === "Step" && opened) {
+          // What the gate was shown: its inputs, read from the log as the workflow reads them.
+          const valid = validate(recipe, blocks.specs);
+          const resolved = Result.isSuccess(valid)
+            ? [...valid.success.resolved.main, ...valid.success.resolved.finally].find(
+                (candidate) => candidate.step.id === step,
+              )
+            : undefined;
+          if (Result.isFailure(valid) || resolved === undefined) {
+            // The run validated when it started; a deploy has since taken a block away. The
+            // run itself is stuck the same way, and this is the engine's to put right.
+            return yield* Effect.die(new Error(`The recipe of ${runId} no longer validates.`));
+          }
+          const shown = inputsOf(valid.success.resolved, resolved, valuesOf(events), undefined);
+          if (notAmongShown(spec.draws, shown, approved.success).length > 0) {
+            return yield* new ApprovalRefused({ reason: "NotAmongShown", step });
+          }
+        }
         return yield* answer(
           runId,
           step,
@@ -296,6 +336,7 @@ export const layer: Layer.Layer<
           record(runId, { _tag: "CancellationRequested", by }, `cancel/${by}`),
         ),
       read,
+      recipe: log.recipe,
     });
   }),
 );

@@ -26,13 +26,15 @@ import type { Engine } from "../Engine";
 import { Archive, ArchiveFailed, archiveKey, archiveText, replayArchive } from "../Archive";
 import { layer as engineLayer, Waker } from "../Engine";
 import type { RunRow } from "../RunIndex";
-import { IndexFailed, RunIndex } from "../RunIndex";
+import { RunIndex } from "../RunIndex";
+import { makeMemoryIndex } from "./memoryIndex";
 import type { Fact, RunNotFound } from "../RunLog";
 import { isFinal, layerMemory, RunLog } from "../RunLog";
 import { RunWorkflow, RunWorkflowLayer } from "../RunWorkflow";
 import {
   Blocks,
   BlockServices,
+  Catalog,
   d1Offer,
   offer,
   r2Offer,
@@ -220,6 +222,8 @@ export type Kit = {
   readonly index: Map<string, RunRow>;
   /** How many of the next writes to the archive or the index fail. */
   recordFaults: number;
+  /** How many of the next writes of a wait or a wake to the index fail. */
+  noteFaults: number;
   /** How many of the next archive writes are cut off after the object is stored. */
   archiveCuts: number;
   /** Set by a test that leaves a finished run without its archive on purpose. */
@@ -259,6 +263,7 @@ const makeKit = (): Kit => ({
   archiveWrites: 0,
   index: new Map(),
   recordFaults: 0,
+  noteFaults: 0,
   archiveCuts: 0,
   unarchivedOnPurpose: false,
   d1: undefined,
@@ -300,49 +305,21 @@ const archiveOf = (kit: Kit) =>
     }),
   );
 
-/** The index in memory. */
+/** The index in memory, the kit's to read. */
 const indexOf = (kit: Kit) =>
   Layer.succeed(
     RunIndex,
-    RunIndex.of({
-      started: ({ runId, recipe, at }) =>
-        Effect.suspend(() => {
-          if (faulted(kit)) {
-            return Effect.fail(new IndexFailed({ message: "The index is away." }));
-          }
-          if (!kit.index.has(runId)) {
-            kit.index.set(runId, {
-              id: runId,
-              recipe,
-              state: "Running",
-              startedAt: at,
-              endedAt: null,
-              archiveKey: null,
-              result: null,
-            });
-          }
-          return Effect.void;
-        }),
-      ended: ({ runId, state, at, archiveKey }) =>
-        Effect.suspend(() => {
-          const row = kit.index.get(runId);
-          if (faulted(kit) || row === undefined) {
-            return Effect.fail(new IndexFailed({ message: "The index is away." }));
-          }
-          kit.index.set(runId, { ...row, state, endedAt: at, archiveKey });
-          return Effect.void;
-        }),
-      record: ({ runId, result }) =>
-        Effect.suspend(() => {
-          const row = kit.index.get(runId);
-          if (faulted(kit) || row === undefined) {
-            return Effect.fail(new IndexFailed({ message: "The index is away." }));
-          }
-          kit.index.set(runId, { ...row, result });
-          return Effect.void;
-        }),
-      find: (runId) => Effect.sync(() => kit.index.get(runId)),
-    }),
+    makeMemoryIndex(
+      kit.index,
+      () => faulted(kit),
+      () => {
+        if (kit.noteFaults <= 0) {
+          return false;
+        }
+        kit.noteFaults -= 1;
+        return true;
+      },
+    ),
   );
 
 /**
@@ -456,11 +433,25 @@ const layerOf = (kit: Kit) => {
   ).pipe(Layer.provide(Waker.layer));
   const recipes = Layer.succeed(
     Recipes,
-    Recipes.of({ find: (id) => Effect.sync(() => kit.recipes.get(id)) }),
+    Recipes.of({
+      find: (id) => Effect.sync(() => kit.recipes.get(id)),
+      list: Effect.sync(() => [...kit.recipes.values()]),
+    }),
   );
   return Layer.mergeAll(engineLayer, RunWorkflowLayer).pipe(
     Layer.provideMerge(Layer.mergeAll(waker, services)),
-    Layer.provideMerge(Layer.mergeAll(log, drillOf(kit), recipes, archiveOf(kit), indexOf(kit))),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        log,
+        drillOf(kit),
+        recipes,
+        archiveOf(kit),
+        indexOf(kit),
+        Layer.effect(Catalog)(
+          Effect.map(Blocks, (registry) => Catalog.of({ specs: registry.specs })),
+        ).pipe(Layer.provide(drillOf(kit))),
+      ),
+    ),
     Layer.provideMerge(WorkflowEngine.layerMemory),
     Layer.provideMerge(Layer.succeed(Tracer.Tracer, tracer)),
   );
@@ -669,7 +660,14 @@ export const withEngine = <A, E>(
   ) => Effect.Effect<
     A,
     E,
-    Engine | RunLog | Blocks | Archive | RunIndex | WorkflowEngine.WorkflowEngine
+    | Engine
+    | RunLog
+    | Blocks
+    | Catalog
+    | Recipes
+    | Archive
+    | RunIndex
+    | WorkflowEngine.WorkflowEngine
   >,
 ): Effect.Effect<A, E> => {
   const kit = makeKit();

@@ -115,6 +115,19 @@ const recorded = (
     }
   });
 
+/**
+ * A write that only the lists read: tried once, as an activity, and given up on if it fails. The
+ * run goes on either way, so an index that is away for a moment cannot hold up or stop a run at
+ * its gate. The list says so late, or not at all until the run ends and `ended` writes the row
+ * again (M3 gap 11).
+ */
+const noted = (name: string, execute: Effect.Effect<void, IndexFailed>) =>
+  Activity.make({ name, error: IndexFailed, execute }).pipe(
+    Effect.catchTag("IndexFailed", ({ message }) =>
+      Effect.logWarning(`The index was not told ${name}`, message),
+    ),
+  );
+
 const finalTag = (tag: string): tag is FinalState =>
   tag === "Succeeded" || tag === "Failed" || tag === "Cancelled" || tag === "NeedsAttention";
 
@@ -180,13 +193,15 @@ const runWorkflow = ({ runId }: { readonly runId: RunId }) =>
     // The run's row in the index, before anything else happens: a record block writes to it.
     yield* recorded(
       "index/started",
-      Effect.flatMap(log.read(runId), ({ events }) =>
-        index.started({
+      Effect.flatMap(log.read(runId), ({ events }) => {
+        const first = events[0];
+        return index.started({
           runId,
           recipe: { id: document.id, version: document.version },
-          at: events[0]?.at ?? 0,
-        }),
-      ),
+          at: first?.at ?? 0,
+          by: first?._tag === "RunStarted" ? (first.by ?? null) : null,
+        });
+      }),
     );
 
     /**
@@ -332,11 +347,12 @@ const runWorkflow = ({ runId }: { readonly runId: RunId }) =>
     const act = (
       turn: number,
       decision: Decision,
+      events: ReadonlyArray<RunEventType>,
       values: RunValues,
       woken: ReadonlySet<string>,
     ): Effect.Effect<
       Acted,
-      RunStuck | RunNotFound,
+      RunStuck | RunNotFound | IndexFailed | ArchiveFailed,
       BlockServices | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     > =>
       Effect.gen(function* () {
@@ -385,7 +401,14 @@ const runWorkflow = ({ runId }: { readonly runId: RunId }) =>
             if (woken.has(step)) {
               return yield* stuck("GateWokenWhileOpen", step);
             }
+            // The index says the run waits, and since when, for the lists; and that it no
+            // longer does once something woke it: an answer or a cancel (M3, "The API").
+            const opened = events.findLast(
+              (event) => event._tag === "GateOpened" && event.step === step,
+            );
+            yield* noted(`index/waiting/${step}`, index.waiting({ runId, at: opened?.at ?? 0 }));
             yield* DurableDeferred.await(gateOf(step));
+            yield* noted(`index/resumed/${step}`, index.resumed({ runId }));
             return { _tag: "Woken", step };
           }
           case "EndMainPhase": {
@@ -416,7 +439,7 @@ const runWorkflow = ({ runId }: { readonly runId: RunId }) =>
       }
       const values = valuesOf(events);
       const decision = decide(valid, state.success, (step) => sizeOf(valid.resolved, step, values));
-      const outcome = yield* act(turn, decision, values, woken);
+      const outcome = yield* act(turn, decision, events, values, woken);
       if (outcome._tag === "Ended") {
         const ended = state.success._tag;
         if (isFinal(state.success) && finalTag(ended)) {
