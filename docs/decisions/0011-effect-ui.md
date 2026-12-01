@@ -28,3 +28,7 @@ Effect UI continues Foldkit 0.x and keeps its architecture: Elm-style Model, Mes
 ## Why
 
 Foldkit's feature work moved into Effect: its author joined the Effect team on 2026-11-19, and Effect UI is the result. Foldkit 0.x gets critical fixes only, until Effect UI ships with an upgrade guide. Starting on Effect UI before any UI code exists avoids that migration. It was installed from a snapshot with Bun 1.4.4 and checked with this workspace's compiler options, `@effect/tsgo`, Vite 8 and Vitest 5; see [../versions.md](../versions.md).
+
+## Update, 2026-12-01
+
+`Effect-TS/ui` was archived: Effect UI moved into the `effect` repository and package as `effect/ui` ([Effect-TS/effect#11180](https://github.com/Effect-TS/effect/pull/11180)). The decision stands. The owner chose to install it now from the archived repository's last snapshot, and to move to `effect/ui` once the Effect team announces the move is ready, which the owner reports; "moves to npm" above then means an `effect` release with `effect/ui`. The details and the switch's steps are under "Constraints" in [../versions.md](../versions.md).

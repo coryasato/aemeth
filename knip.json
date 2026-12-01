@@ -6,6 +6,9 @@
     },
     "packages/*": {},
     "apps/*": {},
+    "apps/web": {
+      "ignoreDependencies": ["@effect/ui", "@effect/ui-kit", "@effect/ui-devtools"]
+    },
     "infra": {
       "entry": [
         "vitest.integration.config.ts",

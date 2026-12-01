@@ -6,7 +6,9 @@ Milestones are named M0, M1, … and worked in parts, one session each, starting
 
 ## Dependencies
 
-**Last upgrade pass: 2026-11-26.** Next due 2026-12-03. A session that starts on or after that date asks the owner whether to do the pass before its own work, and the owner may skip it ([decision 0012](decisions/0012-keeping-dependencies-current.md)). A pass that runs sets this line to its own date.
+**Last upgrade pass: 2026-12-01.** Next due 2026-12-08. A session that starts on or after that date asks the owner whether to do the pass before its own work, and the owner may skip it ([decision 0012](decisions/0012-keeping-dependencies-current.md)). A pass that runs sets this line to its own date.
+
+**Pending: Effect UI moves into `effect`.** `Effect-TS/ui` was archived on 2026-12-01 and Effect UI is becoming `effect/ui` inside the `effect` package. Until the owner says the Effect team has announced the move is ready, `apps/web` stays on the archived repository's snapshots (`@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools`). Once the owner approves it, one session of its own, before or between milestone parts, moves everything over: every import to `effect/ui...`, `effect` to the release that has it, `@effect/ui-devtools` to the monorepo's, the old packages and their knip entry removed, the experimental-API allowances updated, and `docs/versions.md`, decision 0011 and the Effect UI line in [CLAUDE.md](../CLAUDE.md) rewritten. The steps are under "Constraints" in [versions.md](versions.md).
 
 ## Status
 

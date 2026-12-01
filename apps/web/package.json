@@ -8,6 +8,11 @@
   },
   "dependencies": {
     "@aemeth/core": "workspace:*",
-    "effect": "4.1.6"
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82"
   }
 }

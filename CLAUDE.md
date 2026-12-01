@@ -14,6 +14,7 @@ Milestone work (M0, M1, …) is done in parts, one session each. Follow the `mil
 
 ## Conventions
 
+- **Effect UI is imported from `@effect/ui`, `@effect/ui-kit` and `@effect/ui-devtools`,** the snapshots of the archived `Effect-TS/ui` pinned in `apps/web`. Effect UI is moving into `effect` as `effect/ui`, `effect/ui/html`, `effect/ui/kit` and `effect/ui/testing`, but no session imports those until the owner approves the move; it is then a session of its own. Docs and examples written for the monorepo use the new paths: translate them. See "Constraints" in [docs/versions.md](docs/versions.md).
 - **Runtime and package manager:** Bun. Use `bun` and `bunx`, not `npm` or `pnpm`.
 - **Failures are states, not exceptions.** Model every failure as a typed error or an explicit state with a defined next move. Do not throw. The one exception is a test helper (a `testing/` folder, or a `*.test.ts` file), which may throw to fail the test that misused it.
 - **Make impossible states unrepresentable.** Prefer tagged unions over optional fields and booleans.
