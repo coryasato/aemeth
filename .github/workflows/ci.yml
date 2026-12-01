@@ -50,7 +50,7 @@ jobs:
           restore-keys: |
             stryker-v2-${{ github.ref_name }}-
             stryker-v2-master-
-      - run: bun run mutate --incremental
+      - run: bun run mutate
       # Kept even when the score is below the threshold: the next run starts from it.
       - name: Keep the mutation results for the next run
         if: always()
