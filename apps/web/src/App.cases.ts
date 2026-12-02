@@ -6,6 +6,7 @@ import { App } from "./App";
 import { AppRoute } from "./routes";
 import { engineState, fakeEngine } from "./testing/fakeEngine";
 import type { EngineState } from "./testing/fakeEngine";
+import { engineWithAllRecipes } from "./testing/recipePages";
 import { attention, history, now, page, recipes, twelve } from "./testing/runs";
 
 // The app's states for the workbench (`bun run dev`, then `/__workbench/`) and for its tests:
@@ -35,9 +36,32 @@ const engineAt = (url: string, state: EngineState) =>
 
 const runs = AppRoute.Runs({ search: {} });
 
+/** The app at an address, against an engine with every recipe file and the drill's last runs. */
+const withRecipes = (url: string, at: number, zone: string) => {
+  const route = AppRoute.parse(url);
+  return {
+    props: {
+      route: route._tag === "Some" ? route.value : runs,
+      timeZone: zone,
+      initialTheme: "System" as const,
+    },
+    layer: engineAt(url, engineWithAllRecipes(at)),
+  };
+};
+
 /** The app's cases, drawn on the day of `at` and in `zone`. */
 export const appCases = (at: number, zone: string) =>
   Case.make(App, {
+    // The recipe list, and the start panel's two steps (design decisions 46, 64 and 83).
+    recipeList: withRecipes("/recipes", at, zone),
+    recipeListSelected: withRecipes("/recipes?recipe=restore-drill", at, zone),
+    startChooser: withRecipes("/?start=", at, zone),
+    startForm: withRecipes("/?start=restore-drill", at, zone),
+    startFormFromItsPage: withRecipes("/recipes/restore-drill?start=restore-drill", at, zone),
+    startFormGateAndDuration: withRecipes("/?start=environment-cleanup", at, zone),
+    startFormList: withRecipes("/?start=secret-rotation", at, zone),
+    startFormNotBuilt: withRecipes("/recipes?start=artifacts-pipeline", at, zone),
+    startFormNoSuchRecipe: withRecipes("/?start=no-such-recipe", at, zone),
     runList: {
       props: { route: runs, timeZone: zone, initialTheme: "System" },
       layer: engineAt(

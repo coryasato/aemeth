@@ -145,7 +145,8 @@ export const AcknowledgeRequest = Schema.Struct({ note: AcknowledgmentNote });
 /** The acknowledgment that stands: the first one, whoever asks again. */
 export const AcknowledgedResponse = Schema.Struct({ acknowledged: Acknowledgment });
 
-const Values = Schema.Record(Schema.String, Schema.Json);
+/** Named values, as a start's inputs and an approval's outputs are sent. */
+export const Values = Schema.Record(Schema.String, Schema.Json);
 
 /** `POST /api/runs`. The engine checks the inputs against the recipe, and says what is wrong. */
 export const StartRequest = Schema.Struct({

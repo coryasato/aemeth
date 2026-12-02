@@ -7,8 +7,8 @@ import type {
   RunEvent,
   RunSummary,
 } from "@aemeth/core";
-import { RunEvent as RunEventSchema } from "@aemeth/core";
-import { Effect, Layer, Schema } from "effect";
+import { inputProblems, RunEvent as RunEventSchema, Values } from "@aemeth/core";
+import { Effect, Layer, Option, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 /**
@@ -32,6 +32,10 @@ export type EngineState = {
   refuseWrites: { readonly status: number; readonly body: Refusal } | null;
   /** Every path asked for, with its search, in order. */
   asked: Array<string>;
+  /** The id the next run started gets; then `run-<n>`. */
+  nextRunId: string | null;
+  /** The moment a run started now starts at. */
+  now: number;
 };
 
 export const engineState = (overrides: Partial<EngineState> = {}): EngineState => ({
@@ -46,6 +50,8 @@ export const engineState = (overrides: Partial<EngineState> = {}): EngineState =
   refuse: null,
   refuseWrites: null,
   asked: [],
+  nextRunId: null,
+  now: 1_795_000_000_000,
   ...overrides,
 });
 
@@ -59,6 +65,7 @@ const states = [
 ] as const;
 
 const decodeEvent = Schema.decodeUnknownSync(RunEventSchema);
+const readInputs = Schema.decodeUnknownOption(Values);
 
 /** What the fake engine answers: a status and a body, sent as JSON. */
 type Answer = { readonly status: number; readonly body: unknown };
@@ -138,6 +145,9 @@ const answer = (state: EngineState, url: URL, method: string, body: unknown): An
  * fake checks nothing the engine checks; a test that wants a refusal sets `refuse`.
  */
 const write = (state: EngineState, path: string, body: unknown): Answer => {
+  if (path === "/api/runs") {
+    return start(state, body);
+  }
   const parts = /^\/api\/runs\/([^/]+)\/(.+)$/u.exec(path);
   const runId = decodeURIComponent(parts?.[1] ?? "");
   const verb = parts?.[2] ?? "";
@@ -187,6 +197,59 @@ const write = (state: EngineState, path: string, body: unknown): Answer => {
   );
   state.events.set(runId, [...log, event]);
   return { status: 200, body: { event } };
+};
+
+/**
+ * A start, checked as the engine checks it: the recipe exists, and core's `inputProblems` finds
+ * nothing wrong with the inputs. The run is listed as running and its log holds `RunStarted`.
+ */
+const start = (state: EngineState, body: unknown): Answer => {
+  const sent = typeof body === "object" && body !== null ? body : {};
+  const id = "recipe" in sent ? String(sent.recipe) : "";
+  const inputs = Option.getOrElse(
+    readInputs("inputs" in sent ? sent.inputs : {}),
+    (): Record<string, Schema.Json> => ({}),
+  );
+  const file = state.recipeFiles.get(id);
+  if (file === undefined) {
+    return {
+      status: 404,
+      body: { error: "RunRefused", reason: "RecipeNotFound", detail: JSON.stringify(id) },
+    };
+  }
+  const problems = inputProblems(file.recipe, inputs);
+  if (problems.length > 0) {
+    return {
+      status: 400,
+      body: { error: "RunRefused", reason: "InputsInvalid", detail: JSON.stringify(problems) },
+    };
+  }
+  const runId = state.nextRunId ?? `run-${state.runs.length + 1}`;
+  state.nextRunId = null;
+  const recipe = { id: file.recipe.id, version: file.recipe.version };
+  const started = decodeEvent({
+    _tag: "RunStarted",
+    eventSchemaVersion: 1,
+    runId,
+    seq: 0,
+    at: state.now,
+    recipe,
+    inputs,
+    by: state.me.actor,
+  });
+  state.events.set(runId, [started]);
+  state.runRecipes.set(runId, { recipe: file.recipe, blocks: file.blocks });
+  state.runs = [
+    {
+      state: "Running",
+      runId: started.runId,
+      recipe: started.recipe,
+      startedAt: started.at,
+      startedBy: state.me.actor,
+    },
+    ...state.runs,
+  ];
+  return { status: 200, body: { runId } };
 };
 
 /** The platform's HTTP client, answered by a fake engine that holds `state`. */

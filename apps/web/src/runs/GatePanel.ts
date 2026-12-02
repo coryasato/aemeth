@@ -2,6 +2,7 @@ import { RunEvent, RunId, StepId } from "@aemeth/core";
 import { ConfirmDialog } from "#components/ConfirmDialog";
 import { Sentence } from "#components/Sentence";
 import { AnswerWords } from "#domain/consequences";
+import { PlanLine } from "#domain/plan";
 import { approvedOutputs, checkedOf, checkKey, GateList, wordsOfName } from "#domain/gate";
 import { ApiRefusal } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
@@ -32,6 +33,7 @@ export const GatePanelMessage = UiSchema.TaggedEnum({
   ConsideredApprove: {},
   ConsideredDeny: {},
   LeftAnswers: {},
+  ToggledPlan: {},
   RequestedCloseConfirm: {},
   ClickedConfirm: {},
   SucceededAnswerGate: { event: RunEvent },
@@ -93,6 +95,8 @@ const GatePanelProps = Schema.Struct({
   /** What is checked, as `checkKey` writes it. The page's: the timeline counts it too. */
   checked: Schema.Array(Schema.String),
   ifApproved: AnswerWords,
+  /** What an approval would start, as the plan of the rest of its path (design decision 40). */
+  plan: Schema.Array(PlanLine),
   ifDenied: AnswerWords,
   /** Who is signed in, to say whose name goes into the log. */
   me: Schema.NullOr(Schema.String),
@@ -118,14 +122,17 @@ export const GatePanelNoDeps = Html.component({
     stage: GateStage,
     /** The text each list is filtered by, by the list's output. */
     filters: Schema.Record(Schema.String, Schema.String),
+    /** Whether the plan of what an approval starts is shown beside the sentences. */
+    plan: Schema.Boolean,
   }),
   message: GatePanelMessage,
   events: GatePanelEvents,
   // A decision asked for before Back is not one after it.
   restore: (model) => ({ ...model, stage: GateStage.Choosing() }),
 }).make({
-  init: () => ({ stage: GateStage.Choosing(), filters: {} }),
+  init: () => ({ stage: GateStage.Choosing(), filters: {}, plan: false }),
   update: {
+    ToggledPlan: ($) => $.evolve({ plan: (shown) => !shown }),
     ToggledItem: ($, { checked, key }) =>
       $.model.stage._tag !== "Choosing"
         ? $.model
@@ -390,8 +397,36 @@ export const GatePanelNoDeps = Html.component({
               ),
           h.div.class("col gap12 minw0").children(
             h.div.class("col gap4").children(
-              h.span.class("strong").children("If you approve"),
+              h.span.class("row gap6").children(
+                h.span.class("strong").children("If you approve"),
+                props.plan.length === 0
+                  ? null
+                  : h.button
+                      .class("mini")
+                      .attrs({ type: "button", "aria-expanded": model.plan ? "true" : "false" })
+                      .on("click", GatePanelMessage.ToggledPlan())
+                      .children(model.plan ? "Hide plan" : "Show plan"),
+              ),
               props.ifApproved.lines.map((line) => Sentence(h, line)),
+              model.plan
+                ? h.div
+                    .class("col gatepl")
+                    .attr("aria-label", "What an approval starts")
+                    .attr("role", "list")
+                    .children(
+                      props.plan.map((line) =>
+                        h.div
+                          .key(line.key)
+                          .class("planline")
+                          .attr("role", "listitem")
+                          .children(
+                            h.span.class("sym").attr("aria-hidden", "true").children(line.symbol),
+                            h.span.class("wrap-anywhere").children(line.says),
+                            h.span.class("muted small").children(line.step),
+                          ),
+                      ),
+                    )
+                : null,
               props.ifApproved.choice
                 ? h.p.class("prose strong").children("Nothing you leave unchecked is touched.")
                 : null,

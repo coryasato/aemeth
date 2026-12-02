@@ -1,15 +1,23 @@
-import type { Schema } from "effect";
-import type { DataType } from "../DataType";
-import type { Name } from "../ids";
-import { namesOf, own } from "../ids";
+import { Schema } from "effect";
+import { DataType } from "../DataType";
+import { Name, namesOf, own } from "../ids";
 import type { Recipe } from "../Recipe";
 import { valueFits } from "../Value";
 
-/** What is wrong with the values a run was asked to start with. */
-export type InputProblem =
-  | { readonly _tag: "InputMissing"; readonly name: Name }
-  | { readonly _tag: "InputUnknown"; readonly name: string }
-  | { readonly _tag: "InputDoesNotFit"; readonly name: Name; readonly expected: DataType };
+/**
+ * What is wrong with the values a run was asked to start with. The engine's `InputsInvalid`
+ * refusal carries a list of these as JSON text, which the start panel reads to put each one
+ * beside its input.
+ */
+export const InputProblem = Schema.Union([
+  Schema.TaggedStruct("InputMissing", { name: Name }),
+  Schema.TaggedStruct("InputUnknown", { name: Schema.String }),
+  Schema.TaggedStruct("InputDoesNotFit", { name: Name, expected: DataType }),
+]);
+export type InputProblem = typeof InputProblem.Type;
+
+/** The detail of an `InputsInvalid` refusal, read from its JSON text. */
+export const InputProblems = Schema.fromJsonString(Schema.Array(InputProblem));
 
 /**
  * Checks the values a run is started with against the recipe's inputs: every input is given, each

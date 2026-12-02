@@ -10,6 +10,7 @@ import {
   RecipeWithBlocks,
   Refusal,
   RunsPage,
+  StartedResponse,
 } from "@aemeth/core";
 import type {
   Acknowledgment,
@@ -70,6 +71,11 @@ export class Api extends Context.Service<
       step: StepId,
       outputs: { readonly [name: string]: Schema.Json },
     ) => Effect.Effect<RunEvent, ApiRefused>;
+    /** Starts a run of a recipe with its inputs, as values; the engine checks them again. */
+    readonly start: (
+      recipe: RecipeId,
+      inputs: { readonly [name: string]: Schema.Json },
+    ) => Effect.Effect<RunId, ApiRefused>;
     readonly deny: (runId: RunId, step: StepId) => Effect.Effect<RunEvent, ApiRefused>;
     readonly cancel: (runId: RunId) => Effect.Effect<RunEvent, ApiRefused>;
     readonly acknowledge: (runId: RunId, note: string) => Effect.Effect<Acknowledgment, ApiRefused>;
@@ -181,6 +187,8 @@ export class Api extends Context.Service<
           post(EventResponse, `${runPath(runId)}/gates/${encodeURIComponent(step)}/approve`, {
             outputs,
           }).pipe(Effect.map(({ event }) => event)),
+        start: (recipe, inputs) =>
+          post(StartedResponse, "/runs", { recipe, inputs }).pipe(Effect.map(({ runId }) => runId)),
         deny: (runId, step) =>
           post(EventResponse, `${runPath(runId)}/gates/${encodeURIComponent(step)}/deny`).pipe(
             Effect.map(({ event }) => event),

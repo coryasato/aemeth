@@ -40,8 +40,33 @@ export const AppRoute = Route.union({
       start,
     },
   }),
-  Recipes: Route.make("/recipes", { search: { start } }),
+  /** The recipe list, with the recipe selected for the preview (design decisions 46 and 62). */
+  Recipes: Route.make("/recipes", { search: { recipe: Schema.optional(RecipeId), start } }),
   Recipe: Route.make("/recipes/:recipeId", { params: { recipeId: RecipeId }, search: { start } }),
   NotFound: Route.make("/*"),
 });
 export type AppRoute = typeof AppRoute.Type;
+
+/**
+ * The route with the start panel opened over it, on the chooser or on one recipe. Opened from a
+ * recipe's page it starts on that recipe (design decision 64); the not-found page opens it over
+ * the runs.
+ */
+export const withStart = (route: AppRoute, recipe?: string): AppRoute =>
+  AppRoute.match(route, {
+    Runs: (r) => ({ ...r, search: { ...r.search, start: recipe ?? "" } }),
+    Run: (r) => ({ ...r, search: { ...r.search, start: recipe ?? "" } }),
+    Recipes: (r) => ({ ...r, search: { ...r.search, start: recipe ?? "" } }),
+    Recipe: (r) => ({ ...r, search: { ...r.search, start: recipe ?? r.params.recipeId } }),
+    NotFound: () => AppRoute.Runs({ search: { start: recipe ?? "" } }),
+  });
+
+/** The route with the start panel closed. */
+export const withoutStart = (route: AppRoute): AppRoute =>
+  AppRoute.match(route, {
+    Runs: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
+    Run: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
+    Recipes: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
+    Recipe: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
+    NotFound: (r) => r,
+  });

@@ -2,6 +2,7 @@ import { RunEvent, StepId } from "@aemeth/core";
 import type { RunResult, ValidRecipe } from "@aemeth/core";
 import { CopyText } from "#components/Copy";
 import { ThemeButton } from "#components/ThemeButton";
+import { planOf } from "#domain/plan";
 import { approvalWords, cancelWords, denialWords, takes } from "#domain/consequences";
 import { stepOfEvent } from "#domain/eventLog";
 import { checkedOf, gateListsOf, wordsOfName } from "#domain/gate";
@@ -401,6 +402,16 @@ export const RunPageNoDeps = Html.component({
       gate === undefined || approved === undefined
         ? undefined
         : approvalWords(valid, approved, gate.step, gate.lists, checked);
+    // What an approval starts: the rest of the path it leads to, after the gate.
+    const plan =
+      gate === undefined || approved === undefined
+        ? []
+        : planOf(
+            approved.view,
+            approved.view.entries.findIndex(
+              ({ entry }) => entry.phase === "Main" && entry.step === gate.step,
+            ) + 1,
+          );
     const otherwise: { readonly result: RunResult; readonly when: string } | null =
       considering === "Approve" &&
       approved !== undefined &&
@@ -516,6 +527,7 @@ export const RunPageNoDeps = Html.component({
               lists: gate.lists,
               checked: [...checked],
               ifApproved,
+              plan,
               ifDenied: denialWords(denied),
               me,
             },
@@ -600,29 +612,43 @@ export const RunPageNoDeps = Html.component({
                   toggleAllItems: RunPageMessage.ToggledAllItems(),
                 }),
         ),
-        resource !== undefined
-          ? ResourceInspector(h, { resource, copy })
-          : row === undefined
-            ? h.aside
-                .class("insp")
-                .attr("aria-label", "Step")
-                .children(h.p.class("muted insp-head").children("This recipe has no step."))
-            : StepInspector(h, {
-                valid,
-                timeline,
-                events: log,
-                row,
-                tab: model.tab,
-                zone,
-                now,
-                pickTab: (name) => RunPageMessage.ClickedInspectorTab({ tab: name }),
-                copy,
-                eventHref: (seq) =>
-                  AppRoute.Run.href({
-                    params: { runId },
-                    search: { view: "log", event: seq },
+        // On a phone the inspector is a sheet over the page, open while something is selected
+        // (design decision 63); beside the run it is always there.
+        h.div
+          .class(
+            resource !== undefined || search.step !== undefined || search.event !== undefined
+              ? "inspwrap open"
+              : "inspwrap",
+          )
+          .children(
+            h.a
+              .class("btn small inspwrap-close")
+              .attr("href", AppRoute.Run.href({ params: { runId }, search: { view: search.view } }))
+              .children("Close"),
+            resource !== undefined
+              ? ResourceInspector(h, { resource, copy })
+              : row === undefined
+                ? h.aside
+                    .class("insp")
+                    .attr("aria-label", "Step")
+                    .children(h.p.class("muted insp-head").children("This recipe has no step."))
+                : StepInspector(h, {
+                    valid,
+                    timeline,
+                    events: log,
+                    row,
+                    tab: model.tab,
+                    zone,
+                    now,
+                    pickTab: (name) => RunPageMessage.ClickedInspectorTab({ tab: name }),
+                    copy,
+                    eventHref: (seq) =>
+                      AppRoute.Run.href({
+                        params: { runId },
+                        search: { view: "log", event: seq },
+                      }),
                   }),
-              }),
+          ),
       ),
       h.span.class("visually-hidden").attr("role", "status").children(stateLabel[state._tag]),
     );

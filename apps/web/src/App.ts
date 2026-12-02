@@ -11,11 +11,12 @@ import { Html, HtmlHead } from "@effect/ui/html";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { Placeholder } from "./pages/Placeholder";
+import { RecipeListPage } from "./pages/recipes/RecipeListPage";
 import { RecipePage } from "./pages/recipes/RecipePage";
 import { RunListPage } from "./pages/RunListPage";
 import { RunPage } from "./pages/runs/RunPage";
-import { AppRoute } from "./routes";
+import { isRecipeId, StartChooser, StartForm } from "./pages/StartPanel";
+import { AppRoute, withStart } from "./routes";
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -26,6 +27,7 @@ const AppMessage = UiSchema.TaggedEnum({
   RequestedThemeRunListPage: { theme: Theme },
   RequestedThemeRunPage: { theme: Theme },
   RequestedThemeRecipePage: { theme: Theme },
+  RequestedThemeRecipeListPage: { theme: Theme },
 });
 
 /**
@@ -46,26 +48,6 @@ class SaveTheme extends Command.Service<SaveTheme>()("app/SaveTheme", {
 
 /** Where the theme is kept between visits. */
 export const themeKey = "aemeth.theme";
-
-/** The route with the start panel opened over it; the not-found page opens it over the runs. */
-const withStart = (route: AppRoute): AppRoute =>
-  AppRoute.match(route, {
-    Runs: (r) => ({ ...r, search: { ...r.search, start: "" } }),
-    Run: (r) => ({ ...r, search: { ...r.search, start: "" } }),
-    Recipes: (r) => ({ ...r, search: { ...r.search, start: "" } }),
-    Recipe: (r) => ({ ...r, search: { ...r.search, start: "" } }),
-    NotFound: () => AppRoute.Runs({ search: { start: "" } }),
-  });
-
-/** The route with the start panel closed. */
-const withoutStart = (route: AppRoute): AppRoute =>
-  AppRoute.match(route, {
-    Runs: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
-    Run: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
-    Recipes: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
-    Recipe: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
-    NotFound: (r) => r,
-  });
 
 const sectionOf = (route: AppRoute): Section =>
   route._tag === "Runs" || route._tag === "Run"
@@ -124,6 +106,8 @@ const AppNoDeps = Html.component({
     RequestedThemeRunListPage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
     RequestedThemeRunPage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
     RequestedThemeRecipePage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
+    RequestedThemeRecipeListPage: ($, { theme }) =>
+      $.evolve({ theme }).run(SaveTheme.make({ theme })),
   },
   subscriptions: ($) => [
     Router.subscription(AppRoute, $.model.route, (route) => AppMessage.ChangedRoute({ route })),
@@ -201,12 +185,13 @@ const AppNoDeps = Html.component({
                 RequestedTheme: ({ theme }) => AppMessage.RequestedThemeRunPage({ theme }),
               },
             }),
-          Recipes: () =>
-            Placeholder(h, {
-              tools: [ThemeButton(h, model.theme, AppMessage.ClickedTheme())],
-              title: "Recipes",
-              says: "The recipe list is built in M3 Part F.",
-              back: AppRoute.Runs.href(),
+          Recipes: (r) =>
+            RecipeListPage(h, {
+              key: AppRoute.printPath(r),
+              props: { route: r, timeZone: h.props.timeZone, theme: model.theme },
+              onEmit: {
+                RequestedTheme: ({ theme }) => AppMessage.RequestedThemeRecipeListPage({ theme }),
+              },
             }),
           Recipe: (r) =>
             RecipePage(h, {
@@ -223,15 +208,16 @@ const AppNoDeps = Html.component({
               tools: [ThemeButton(h, model.theme, AppMessage.ClickedTheme())],
             }),
         }),
-        route._tag !== "NotFound" && route.search.start !== undefined
-          ? h.aside
-              .class("panel")
-              .attr("aria-label", "Start a run")
-              .children(
-                h.p.class("prose").children("Starting a run from here is built in M3 Part F."),
-                h.a.attr("href", AppRoute.print(withoutStart(route))).children("Close"),
-              )
-          : null,
+        // The start panel over the page, while the search has `start`: the chooser for a bare
+        // `?start`, the form for a recipe's id. One form a recipe, so another one starts empty.
+        route._tag === "NotFound" || route.search.start === undefined
+          ? null
+          : isRecipeId(route.search.start)
+            ? StartForm(h, {
+                key: `start/${route.search.start}`,
+                props: { route, recipeId: route.search.start, timeZone: h.props.timeZone },
+              })
+            : StartChooser(h, { key: "start", props: { route, timeZone: h.props.timeZone } }),
       ],
     });
   },

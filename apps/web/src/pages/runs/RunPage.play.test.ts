@@ -36,6 +36,51 @@ const header = Locator.tag("header");
 
 describe("a run's page, in the app", () => {
   it.effect(
+    "opens the inspector's sheet on a phone for what it shows: a step, an event, a resource",
+    () => {
+      const run = runs.waiting;
+      const sheet = Locator.className("inspwrap");
+      return Effect.gen(function* () {
+        for (const [search, open] of [
+          ["", false],
+          ["?view=log&event=1", true],
+          ["?step=list", true],
+          // A resource selected and left behind on another tab is not what the inspector shows.
+          ["?view=timeline&resource=input:app", false],
+        ] as const) {
+          const play = yield* HtmlPlay.make(App, props).pipe(
+            Effect.provide(appAt(run.runId, engineWith(run), search)),
+          );
+          yield* play.expect(sheet).toHaveAttribute("class", open ? "inspwrap open" : "inspwrap");
+        }
+      }).pipe(Effect.scoped, Effect.provide(TestHost.layer()));
+    },
+  );
+
+  it.effect("shows beside an open gate the plan of what an approval would start", () => {
+    const run = runs.waiting;
+    const state = engineWith(run);
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(now);
+      const play = yield* HtmlPlay.make(App, props);
+      const plan = HtmlLocator.role("list", { name: "What an approval starts" });
+      yield* play.expect(plan).toBeAbsent();
+      yield* play.click(button("Show plan"));
+      yield* play.expect(button("Hide plan")).toHaveAttribute("aria-expanded", "true");
+      // Only what comes after the gate, in the order the path does it.
+      yield* play.expect(Locator.inside(plan, HtmlLocator.role("listitem"))).toHaveCount(3);
+      yield* play
+        .expect(Locator.inside(plan, Locator.text("destroy each of approve.approvedStacks")))
+        .toExist();
+      yield* play.expect(Locator.inside(plan, Locator.text("record the run, in Aemeth"))).toExist();
+      yield* play.expect(Locator.inside(plan, Locator.text("read app"))).toBeAbsent();
+      yield* play.click(button("Hide plan"));
+      yield* play.expect(plan).toBeAbsent();
+      assert.lengthOf(state.posted, 0);
+    }).pipe(Effect.scoped, Effect.provide(appAt(run.runId, state)));
+  });
+
+  it.effect(
     "approves a gate: the answer shows at once, with who approved, and only what was checked is sent",
     () => {
       const run = runs.waiting;

@@ -1,6 +1,6 @@
-import type { RecipeResponse, RunSummary, ValidRecipe } from "@aemeth/core";
+import type { RecipeResponse, ValidRecipe } from "@aemeth/core";
 import { Icon } from "#components/icons";
-import type { IconName } from "#components/icons";
+import { dayAndTime, RunMarks, tallyOf } from "#components/RunMarks";
 import { Words } from "#components/Sentence";
 import { Spine } from "#components/Spine";
 import { StateChip } from "#components/StateChip";
@@ -11,7 +11,6 @@ import { kindOf } from "#domain/resources";
 import { checksOf, choicesOf, endsOf, marksOf } from "#domain/spine";
 import type { Choice } from "#domain/spine";
 import { nextTheme, Theme } from "#domain/theme";
-import { clock, dayLabel, dayOf } from "#domain/time";
 import { validOf } from "#domain/valid";
 import { stateLabel, wordsOf } from "#domain/wording";
 import { GetRecipe } from "#queries/GetRecipe";
@@ -75,21 +74,6 @@ const walkOf = (answer: RecipeResponse | undefined, model: RecipePageModel): Wal
   };
 };
 
-const runIcon = {
-  Running: ["running", "running"],
-  WaitingForApproval: ["waiting", "waiting"],
-  Succeeded: ["succeeded", "succeeded"],
-  Failed: ["failed", "failed"],
-  Cancelled: ["cancelled", "cancelled"],
-  NeedsAttention: ["attention", "failed"],
-} as const satisfies Record<RunSummary["state"], readonly [IconName, string]>;
-
-/** "today at 11:30", "yesterday at 18:30", "Nov 26 at 19:41". */
-const dayAndTime = (at: number, now: number, zone: string): string => {
-  const day = dayLabel(dayOf(at, zone), now, zone);
-  return `${day === "Today" || day === "Yesterday" ? day.toLowerCase() : day} at ${clock(at, zone)}`;
-};
-
 /**
  * A recipe's page (design decisions 45, 67, 72 and 82): the spine of its steps, read-only, with
  * the path chooser over it, and beside it a rail of its last runs, its inputs, its version and
@@ -141,7 +125,8 @@ const RecipePageNoDeps = Html.component({
     // page unless a control already took the key (design decision 82).
     const walk = walkOf(Option.getOrUndefined(AsyncResult.value($.queries.recipe)), $.model);
     const at = walk?.at ?? null;
-    return at === null || walk === undefined
+    // While the start panel is open over the page, its keys are the panel's.
+    return at === null || walk === undefined || $.props.route.search.start !== undefined
       ? []
       : [
           HtmlSubscription.onDocument(
@@ -318,18 +303,7 @@ const RecipePageNoDeps = Html.component({
 
     const summary = Option.getOrUndefined(AsyncResult.value(h.queries.summary)) ?? undefined;
     const page = Option.getOrUndefined(AsyncResult.value(h.queries.runs));
-    // A run that has not ended has not failed: it is counted apart.
-    const going =
-      page?.runs.filter((run) => run.state === "Running" || run.state === "WaitingForApproval")
-        .length ?? 0;
-    const ended = (page?.runs.length ?? 0) - going;
-    const succeeded = page?.runs.filter((run) => run.state === "Succeeded").length ?? 0;
-    const tally = [
-      ended === 0 ? "" : `${succeeded} of the last ${ended} succeeded`,
-      going === 0 ? "" : `${going} still going`,
-    ]
-      .filter((part) => part !== "")
-      .join(" · ");
+    const tally = page === undefined ? "" : tallyOf(page.runs);
     const checks = checksOf(recipe);
     const inputs = Object.entries(recipe.inputs);
 
@@ -356,20 +330,7 @@ const RecipePageNoDeps = Html.component({
             : page.runs.length === 0
               ? h.span.class("muted small").children("No run of it has started yet.")
               : [
-                  h.div.class("marks").children(
-                    page.runs.map((run) => {
-                      const [icon, ink] = runIcon[run.state];
-                      const label = `${stateLabel[run.state]}, ${dayAndTime(run.startedAt, page.at, zone)}`;
-                      return h.a
-                        .key(run.runId)
-                        .class(`ink-${ink}`)
-                        .attrs({
-                          href: AppRoute.Run.href({ params: { runId: run.runId } }),
-                          title: label,
-                        })
-                        .children(Icon(h, icon, label));
-                    }),
-                  ),
+                  RunMarks(h, { runs: page.runs, at: page.at, zone }),
                   summary === undefined || summary.lastSucceededAt === null
                     ? null
                     : h.span.children(

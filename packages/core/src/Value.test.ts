@@ -1,7 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Result, Schema } from "effect";
 import type { Recipe } from "./index";
-import { DataType, inputProblems, ItemIndex, maxListLength, Value, valueFits } from "./index";
+import {
+  DataType,
+  inputProblems,
+  InputProblems,
+  ItemIndex,
+  maxListLength,
+  Value,
+  valueFits,
+} from "./index";
 import type { Json } from "./testing/build";
 import {
   boolean,
@@ -208,5 +216,24 @@ describe("inputProblems", () => {
     expect(inputProblems(recipe({ inputs: { toString: { type: text } } }), {})).toEqual([
       { _tag: "InputMissing", name: "toString" },
     ]);
+  });
+
+  it("reads back the problems as the engine's refusal writes them, and nothing else", () => {
+    const problems = inputProblems(drill, { production: "6b1f", extra: 1 });
+    const decode = (text: string) =>
+      Schema.decodeSync(InputProblems)(text, { onExcessProperty: "error" });
+    expect(decode(JSON.stringify(problems))).toEqual(problems);
+    expect(decode("[]")).toEqual([]);
+    for (const wrong of [
+      "not json",
+      "{}",
+      JSON.stringify([{ _tag: "InputMissing" }]),
+      JSON.stringify([{ _tag: "InputMissing", name: "Not-A-Name" }]),
+      JSON.stringify([{ _tag: "InputDoesNotFit", name: "keep" }]),
+      JSON.stringify([{ _tag: "InputLost", name: "keep" }]),
+      JSON.stringify([{ _tag: "InputMissing", name: "keep", extra: 1 }]),
+    ]) {
+      expect(() => decode(wrong), wrong).toThrow();
+    }
   });
 });

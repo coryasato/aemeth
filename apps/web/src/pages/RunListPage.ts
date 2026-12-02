@@ -213,23 +213,27 @@ export const RunListPageNoDeps = Html.component({
     ClickedTheme: ($) =>
       $.emit(RunListPageEvents.RequestedTheme({ theme: nextTheme($.props.theme) })),
   },
-  subscriptions: () => [
-    // Up and down move the selection from anywhere on the page, unless the key was already
-    // taken, as by the recipe picker or a field; the selected row then has the focus, and with it
-    // Enter and Space, which are the rows' own (design decision 62).
-    HtmlSubscription.onDocument(
-      "keydown",
-      ({ key, defaultPrevented, editable, ctrl, meta, alt, shift }) =>
-        defaultPrevented || editable || ctrl || meta || alt || shift
-          ? undefined
-          : key === "ArrowUp"
-            ? RunListPageMessage.PressedUp()
-            : key === "ArrowDown"
-              ? RunListPageMessage.PressedDown()
-              : undefined,
-      { preventDefault: true },
-    ),
-  ],
+  // While the start panel is open over the list, its keys are the panel's.
+  subscriptions: ($) =>
+    $.props.route.search.start !== undefined
+      ? []
+      : [
+          // Up and down move the selection from anywhere on the page, unless the key was already
+          // taken, as by the recipe picker or a field; the selected row then has the focus, and with it
+          // Enter and Space, which are the rows' own (design decision 62).
+          HtmlSubscription.onDocument(
+            "keydown",
+            ({ key, defaultPrevented, editable, ctrl, meta, alt, shift }) =>
+              defaultPrevented || editable || ctrl || meta || alt || shift
+                ? undefined
+                : key === "ArrowUp"
+                  ? RunListPageMessage.PressedUp()
+                  : key === "ArrowDown"
+                    ? RunListPageMessage.PressedDown()
+                    : undefined,
+            { preventDefault: true },
+          ),
+        ],
   head: () => [Head.title("Runs")],
   view: (h, model) => {
     const { route, timeZone: zone } = h.props;

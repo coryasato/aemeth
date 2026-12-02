@@ -1,4 +1,4 @@
-import { AttentionResponse, EpochMillis, RunsPage } from "@aemeth/core";
+import { AttentionResponse, EpochMillis, RecipesResponse, RunsPage } from "@aemeth/core";
 import { Schema } from "effect";
 
 // What a list query holds: the engine's answer and the moment it was read, by the app's clock.
@@ -15,3 +15,7 @@ export type ReadRunsPage = typeof ReadRunsPage.Type;
 /** The runs that need someone, as read. */
 export const ReadAttention = Schema.Struct({ ...AttentionResponse.fields, at: At });
 export type ReadAttention = typeof ReadAttention.Type;
+
+/** Every recipe the engine has, as read. */
+export const ReadRecipes = Schema.Struct({ ...RecipesResponse.fields, at: At });
+export type ReadRecipes = typeof ReadRecipes.Type;

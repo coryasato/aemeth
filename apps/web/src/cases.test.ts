@@ -49,6 +49,38 @@ describe("the workbench's cases", () => {
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
 
+  it.effect("each case of the recipe list and the start panel mounts and shows its state", () =>
+    // oxlint-disable-next-line typescript/no-unsafe-return -- `fromCase` gives the app's cases `any` for what they need; the Play's own Layer is what runs
+    Effect.gen(function* () {
+      const dialog = (name: string) => HtmlLocator.role("dialog", { name });
+      const list = yield* HtmlPlay.fromCase(need(AppCases.recipeList));
+      yield* list.expect(Locator.text("7 recipes, as deployed with the engine")).toExist();
+      yield* list.expect(HtmlLocator.role("link", { name: /^Start a run of/u })).toHaveCount(3);
+      const selected = yield* HtmlPlay.fromCase(need(AppCases.recipeListSelected));
+      yield* selected.click(HtmlLocator.role("button", { name: "Preview the selected recipe" }));
+      yield* selected.expect(Locator.text("Selected recipe")).toExist();
+      const chooser = yield* HtmlPlay.fromCase(need(AppCases.startChooser));
+      yield* chooser.expect(Locator.text("Cannot run yet")).toExist();
+      for (const [name, title] of [
+        ["startForm", "Restore drill"],
+        ["startFormFromItsPage", "Restore drill"],
+        ["startFormGateAndDuration", "Environment cleanup"],
+        ["startFormList", "Secret rotation"],
+        ["startFormNotBuilt", "Artifacts pipeline"],
+      ] as const) {
+        const form = yield* HtmlPlay.fromCase(need(AppCases[name]));
+        yield* form.expect(dialog(`Start a run of ${title}`)).toExist();
+      }
+      const notBuilt = yield* HtmlPlay.fromCase(need(AppCases.startFormNotBuilt));
+      yield* notBuilt
+        .expect(Locator.text("Its blocks are not built, so it cannot run yet."))
+        .toExist();
+      yield* notBuilt.expect(HtmlLocator.role("button", { name: "Start the run" })).toBeDisabled();
+      const none = yield* HtmlPlay.fromCase(need(AppCases.startFormNoSuchRecipe));
+      yield* none.expect(Locator.text("The engine has no recipe by that name.")).toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+  );
+
   it.effect("the preview says why the selected run failed, and lists its work", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(need(RunListPageCases.previewOfAFailure));

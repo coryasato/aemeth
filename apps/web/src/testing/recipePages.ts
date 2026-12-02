@@ -54,3 +54,39 @@ export const engineWithRecipes = (
     ...overrides,
   });
 };
+
+/** The recipes whose blocks have code, as the board draws them: the rest cannot run yet. */
+const built = new Set(["aemeth-restore-drill", "environment-cleanup", "restore-drill"]);
+
+/**
+ * The engine with all seven recipe files listed, as a deployed engine lists them: the three that
+ * can run with their figures, and four whose blocks are not built.
+ */
+export const engineWithAllRecipes = (at: number): EngineState => {
+  const state = engineWithRecipes(at);
+  const listed = new Map<string, (typeof state.recipes)[number]>(
+    state.recipes.map((each) => [each.id, each]),
+  );
+  state.recipes = recipeFiles.map((file) => {
+    const found = listed.get(file.id);
+    if (found !== undefined) {
+      return found;
+    }
+    const { recipe } = recipeResponse(file.id);
+    return {
+      id: recipe.id,
+      version: recipe.version,
+      title: recipe.title,
+      description: recipe.description,
+      inputs: recipe.inputs,
+      runnable: false,
+      runs: 0,
+      lastRun: null,
+      lastSucceededAt: null,
+    };
+  });
+  for (const [id, answer] of state.recipeFiles) {
+    state.recipeFiles.set(id, { ...answer, runnable: built.has(id) });
+  }
+  return state;
+};
