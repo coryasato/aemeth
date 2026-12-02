@@ -21,12 +21,13 @@ apps/
 packages/
   core/       Schemas, validator, transition function, invariants (pure, no infrastructure)
   blocks/     The block library
+  spine/      The layout of a recipe's drawing: a pure function of the recipe (no UI library)
   recipes/    The six recipe files and the JSON Schema generated for them
 infra/        Alchemy stack for everything above
 docs/         Plan, decisions, recipes, quality rails
 ```
 
-Dependencies point one way: `apps/*`, `packages/blocks` and `packages/recipes` depend on `packages/core`. `packages/core` depends on nothing in this repository.
+Dependencies point one way: `apps/*`, `packages/blocks`, `packages/recipes` and `packages/spine` depend on `packages/core`. `packages/core` depends on nothing in this repository.
 
 ## Documents
 

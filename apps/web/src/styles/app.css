@@ -1685,3 +1685,297 @@ button.wf:focus-visible {
   padding-top: 6px;
   padding-bottom: 0;
 }
+
+/*
+ * A recipe's page (design decisions 45, 67 and 82): the path chooser, the spine and the rail.
+ * The spine's boxes are placed by the layout's numbers (`@aemeth/spine`), so a rule here that
+ * changed a card's, a note's or a terminal's size would put it out of step with its lines: the
+ * sizes below are the ones `sizes` in `packages/spine/src/layout.ts` is written for.
+ */
+.split.recipe {
+  grid-template-columns: minmax(0, 1fr) 380px;
+  margin-top: 8px;
+}
+.pathbar {
+  flex: none;
+  min-height: 44px;
+  gap: 4px 6px;
+}
+.pathends {
+  flex-wrap: wrap;
+}
+.pathbar .segs {
+  display: flex;
+  margin-left: 6px;
+}
+.pathends .chip {
+  height: 20px;
+}
+.regular {
+  font-weight: 400;
+}
+.tiny {
+  font-size: 11px;
+}
+.spine-scroll {
+  padding: 12px 20px 32px;
+}
+.spine {
+  position: relative;
+  flex: none;
+  font-size: 12px;
+  line-height: 17px;
+}
+.spine-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.spine-lines path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.spine-lines .rail-line {
+  stroke-width: 2;
+}
+.spine-lines .divide {
+  stroke-width: 1;
+}
+.spine-lines .way.dash path:not(.tip) {
+  stroke-dasharray: 4 3;
+}
+.spine-lines .way .tip {
+  fill: var(--border-strong);
+  stroke: none;
+}
+.spine-lines .way.lit path:not(.tip) {
+  stroke: var(--text);
+}
+.spine-lines .way.lit .tip {
+  fill: var(--text);
+}
+.spine-lines .way.dim,
+.way-label.dim,
+.sterm.dim {
+  opacity: 0.4;
+}
+.way-label {
+  position: absolute;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.way-label.lit {
+  color: var(--text);
+}
+.shead {
+  position: absolute;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.spine-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scard {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.scard-main {
+  flex: none;
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
+}
+.scard.gate {
+  border-radius: 26px;
+  border-color: var(--waiting-text);
+}
+/* A step that runs for each item is a stack of cards, kept inside the gap under it. */
+.scard.each {
+  box-shadow:
+    3px 3px 0 -1px var(--surface),
+    3px 3px 0 0 var(--border-strong),
+    6px 6px 0 -1px var(--surface),
+    6px 6px 0 0 var(--border-strong);
+}
+.scard.sel {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+.scard.here {
+  border-color: var(--failed-text);
+}
+.scard.same > * {
+  opacity: 0.6;
+}
+.scard.dim > * {
+  opacity: 0.45;
+}
+.snm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+.snm .badge {
+  flex: none;
+  height: 18px;
+  font-size: 11px;
+  font-weight: 400;
+}
+/* A long name gives way last: what is said beside it is cut first. */
+.snm > .ellipsis {
+  flex: 0 1 auto;
+}
+.snm .small {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.sds {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.stitle {
+  font-family: var(--prose);
+  font-size: 13px;
+  color: var(--text);
+}
+.sfx {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  max-width: 30ch;
+  white-space: nowrap;
+}
+.sfx > span {
+  max-width: 100%;
+}
+/* The note under a card: the layout broke it into these lines, 17 pixels each under 10. */
+.sx {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  padding: 5px 0 4px;
+  color: var(--text-muted);
+  white-space: pre;
+}
+.scard.sel .sx {
+  color: var(--text);
+}
+.scard.here .sx {
+  color: var(--failed-text);
+}
+.sterm {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg);
+  white-space: pre;
+}
+.sterm-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+.sterm.r-succeeded .sterm-icon {
+  color: var(--succeeded-text);
+}
+.sterm.r-failed .sterm-icon {
+  color: var(--failed-text);
+}
+.sterm-sub {
+  color: var(--text-muted);
+}
+.sterm.lit {
+  border-color: var(--text);
+}
+/* Red is for where a path fails (design decision 73); its words stay the text's color. */
+.sterm.lit.r-failed {
+  border-color: var(--failed-text);
+  background: var(--failed-fill);
+}
+.sterm.lit.r-failed .sterm-sub {
+  color: inherit;
+}
+.rail {
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  overflow: auto;
+  font-size: 13px;
+}
+.rail > section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.rail .kv {
+  grid-template-columns: minmax(0, 16ch) minmax(0, 1fr);
+}
+.rail .kv dt {
+  overflow-wrap: anywhere;
+}
+.rail > .checks-list {
+  gap: 12px;
+}
+.rail .prose {
+  font-size: 13px;
+  padding-left: 22px;
+}
+.marks {
+  display: flex;
+  gap: 6px;
+}
+.marks > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.marks > a:hover {
+  border-color: var(--text);
+}
+@media (max-width: 900px) {
+  .split.recipe {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .rail {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    overflow: visible;
+  }
+}

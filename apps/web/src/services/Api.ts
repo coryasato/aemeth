@@ -5,6 +5,7 @@ import {
   EventResponse,
   EventsResponse,
   Me,
+  RecipeResponse,
   RecipesResponse,
   RecipeWithBlocks,
   Refusal,
@@ -14,6 +15,7 @@ import type {
   Acknowledgment,
   CountsQuery,
   ListRunsQuery,
+  RecipeId,
   RunEvent,
   RunId,
   RunSummary,
@@ -52,6 +54,8 @@ export class Api extends Context.Service<
     readonly counts: (query: Loose<CountsQuery>) => Effect.Effect<CountsResponse, ApiRefused>;
     readonly attention: Effect.Effect<AttentionResponse, ApiRefused>;
     readonly recipes: Effect.Effect<typeof RecipesResponse.Type, ApiRefused>;
+    /** One recipe file, with the declaration of every block it names and whether it can be run. */
+    readonly recipe: (id: RecipeId) => Effect.Effect<RecipeResponse, ApiRefused>;
     /**
      * A run's whole log. The engine is asked only for the events after the last one already
      * read, and the log is kept for as long as this service is (M3 decision 7).
@@ -166,6 +170,7 @@ export class Api extends Context.Service<
         counts: (query) => get(CountsResponse, "/runs/counts", searchOf(query)),
         attention: get(AttentionResponse, "/runs/attention"),
         recipes: get(RecipesResponse, "/recipes"),
+        recipe: (id) => get(RecipeResponse, `/recipes/${encodeURIComponent(id)}`),
         events,
         runRecipe: (runId) => get(RecipeWithBlocks, `${runPath(runId)}/recipe`),
         run: (runId) =>

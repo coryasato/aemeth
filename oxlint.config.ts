@@ -52,6 +52,28 @@ export default defineConfig({
       },
     },
     {
+      // The spine's layout imports core and nothing else, so that anything can draw it (M3
+      // decision 10). Its tests, in `packages/spine/test`, also read the recipes and the blocks.
+      files: ["packages/spine/src/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["@aemeth/*", "!@aemeth/core"],
+                message: "packages/spine's layout imports only @aemeth/core (M3 decision 10).",
+              },
+              {
+                group: ["effect", "effect/*", "@effect/*", "../*", "../**"],
+                message: "packages/spine's layout imports only @aemeth/core (M3 decision 10).",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // packages/core imports no other workspace package (decision 0007).
       files: ["packages/core/*/**"],
       rules: {

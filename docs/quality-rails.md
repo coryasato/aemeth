@@ -15,7 +15,7 @@ Most code in this repository is written by coding agents, so correctness has to 
 | UI logic | Effect UI Story, Scene and Play tests ([decision 0011](decisions/0011-effect-ui.md)), and property tests of the pure functions in `apps/web/src/domain`. In `bun run test` since M3 Part D | `apps/web` |
 | Test quality | Stryker mutation testing | `packages/core` |
 | Dead code and dependencies | knip | Everything |
-| Import boundary | A check that `packages/core` imports no other workspace package | `packages/core` |
+| Import boundary | A check that `packages/core` imports no other workspace package, and that the layout in `packages/spine/src` imports `packages/core` alone (M3 decision 10) | `packages/core`, `packages/spine` |
 | Git hooks | lefthook | Lint, format, types on commit |
 | CI | GitHub Actions | All of the above on every push |
 | Engine decisions | `decide` played against scripted outcomes over generated recipes and over the six recipe files, each log checked by `transition` and by `followsRecipe` against the validator's paths | `packages/core`, `packages/recipes` |

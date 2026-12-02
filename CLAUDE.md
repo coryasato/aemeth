@@ -31,7 +31,7 @@ Run from the repository root. Each exits non-zero on failure.
 |---|---|
 | `bun install` | Installs dependencies and, through `prepare`, the lefthook git hooks |
 | `bun run typecheck` | `effect-tsgo tsc -b`: TypeScript 7 with Effect diagnostics |
-| `bun run lint` | `oxlint --type-aware`, including the `packages/core` import boundary |
+| `bun run lint` | `oxlint --type-aware`, including the import boundaries of `packages/core` and `packages/spine` |
 | `bun run format` | `oxfmt`: rewrites files. `bun run format:check` only checks |
 | `bun run disables` | Every `Stryker disable` comment in `packages/core` has a reason, and each file has the number recorded in `scripts/disables.ts` |
 | `bun run test` | `vitest run`: unit, Effect and property tests, and the core `package.json` boundary test |

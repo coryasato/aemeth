@@ -12,6 +12,7 @@ import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { Placeholder } from "./pages/Placeholder";
+import { RecipePage } from "./pages/recipes/RecipePage";
 import { RunListPage } from "./pages/RunListPage";
 import { RunPage } from "./pages/runs/RunPage";
 import { AppRoute } from "./routes";
@@ -24,6 +25,7 @@ const AppMessage = UiSchema.TaggedEnum({
   ClickedTheme: {},
   RequestedThemeRunListPage: { theme: Theme },
   RequestedThemeRunPage: { theme: Theme },
+  RequestedThemeRecipePage: { theme: Theme },
 });
 
 /**
@@ -121,6 +123,7 @@ const AppNoDeps = Html.component({
     },
     RequestedThemeRunListPage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
     RequestedThemeRunPage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
+    RequestedThemeRecipePage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
   },
   subscriptions: ($) => [
     Router.subscription(AppRoute, $.model.route, (route) => AppMessage.ChangedRoute({ route })),
@@ -206,11 +209,13 @@ const AppNoDeps = Html.component({
               back: AppRoute.Runs.href(),
             }),
           Recipe: (r) =>
-            Placeholder(h, {
-              tools: [ThemeButton(h, model.theme, AppMessage.ClickedTheme())],
-              title: r.params.recipeId,
-              says: "A recipe's page is built in M3 Part F.",
-              back: AppRoute.Runs.href(),
+            RecipePage(h, {
+              // One instance a recipe: another recipe's page starts with no path chosen.
+              key: r.params.recipeId,
+              props: { route: r, timeZone: h.props.timeZone, theme: model.theme },
+              onEmit: {
+                RequestedTheme: ({ theme }) => AppMessage.RequestedThemeRecipePage({ theme }),
+              },
             }),
           NotFound: () =>
             NotFoundPage(h, {

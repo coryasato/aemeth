@@ -1,5 +1,6 @@
 import type {
   Me,
+  RecipeResponse,
   RecipeSummary,
   RecipeWithBlocks,
   Refusal,
@@ -19,6 +20,8 @@ export type EngineState = {
   runs: Array<RunSummary>;
   attention: Array<RunSummary>;
   recipes: ReadonlyArray<RecipeSummary>;
+  /** What `GET /api/recipes/:id` answers, by the recipe's id. */
+  recipeFiles: Map<string, RecipeResponse>;
   events: Map<string, ReadonlyArray<RunEvent>>;
   /** The recipe each run started with, by the run's id. */
   runRecipes: Map<string, RecipeWithBlocks>;
@@ -36,6 +39,7 @@ export const engineState = (overrides: Partial<EngineState> = {}): EngineState =
   runs: [],
   attention: [],
   recipes: [],
+  recipeFiles: new Map(),
   events: new Map(),
   runRecipes: new Map(),
   posted: [],
@@ -76,6 +80,13 @@ const answer = (state: EngineState, url: URL, method: string, body: unknown): An
   }
   if (path === "/api/recipes") {
     return { status: 200, body: { recipes: state.recipes } };
+  }
+  const file = /^\/api\/recipes\/([^/]+)$/u.exec(path);
+  if (file !== null) {
+    const found = state.recipeFiles.get(decodeURIComponent(file[1] ?? ""));
+    return found === undefined
+      ? { status: 404, body: { error: "NotFound" } }
+      : { status: 200, body: found };
   }
   if (path === "/api/runs/attention") {
     return { status: 200, body: { runs: state.attention, more: false } };

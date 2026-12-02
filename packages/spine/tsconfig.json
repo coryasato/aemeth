@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "resolveJsonModule": true
+  },
+  "include": ["src", "test", "package.json"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../blocks"
+    },
+    {
+      "path": "../recipes"
+    }
+  ]
+}

@@ -46,6 +46,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@aemeth/core": "workspace:*",
+        "@aemeth/spine": "workspace:*",
         "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
         "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82",
         "effect": "4.1.7",
@@ -109,6 +110,18 @@
         "@types/bun": "1.4.5",
       },
     },
+    "packages/spine": {
+      "name": "@aemeth/spine",
+      "version": "0.0.0",
+      "dependencies": {
+        "@aemeth/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@aemeth/blocks": "workspace:*",
+        "@aemeth/recipes": "workspace:*",
+        "effect": "4.1.7",
+      },
+    },
   },
   "packages": {
     "@aemeth/blocks": ["@aemeth/blocks@workspace:packages/blocks"],
@@ -120,6 +133,8 @@
     "@aemeth/infra": ["@aemeth/infra@workspace:infra"],
 
     "@aemeth/recipes": ["@aemeth/recipes@workspace:packages/recipes"],
+
+    "@aemeth/spine": ["@aemeth/spine@workspace:packages/spine"],
 
     "@aemeth/web": ["@aemeth/web@workspace:apps/web"],
 

@@ -4,12 +4,15 @@ import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { refusal } from "#domain/wording";
 import { appCases } from "./App.cases";
+import { recipePageCases } from "./pages/recipes/RecipePage.cases";
 import { runListPageCases } from "./pages/RunListPage.cases";
+import { validOf } from "./testing/logs";
 import { now } from "./testing/runs";
 
 // Fixed, as the Stories and Scenes are: the moment the fixtures are written at, in UTC.
 const AppCases = appCases(now, "UTC");
 const RunListPageCases = runListPageCases("UTC");
+const RecipePageCases = recipePageCases(now, "UTC");
 
 /** A case by its name; a test that names one the file lacks fails here. */
 const need = <A>(found: A | undefined): A => {
@@ -80,5 +83,41 @@ describe("the workbench's cases", () => {
         yield* play.press("Enter");
         yield* play.expect(Locator.text("Opened /runs/01kb2000000000000000a77ent")).toExist();
       }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("each case of a recipe's page mounts, with the validator's count of its paths", () =>
+    Effect.gen(function* () {
+      const steps = HtmlLocator.role("list", { name: "Steps" });
+      for (const [name, id] of [
+        ["restoreDrill", "restore-drill"],
+        ["elevenSteps", "schema-migration"],
+        ["aGateAndForEach", "environment-cleanup"],
+        ["noFinally", "secret-rotation"],
+        ["artifactsPipeline", "artifacts-pipeline"],
+        ["aemethRestoreDrill", "aemeth-restore-drill"],
+        ["aSharedFailurePath", "gradual-release"],
+      ] as const) {
+        const valid = validOf(id);
+        const play = yield* HtmlPlay.fromCase(need(RecipePageCases[name]));
+        yield* play.expect(Locator.text(`Path · ${valid.paths.length} in all`)).toExist();
+        yield* play
+          .expect(Locator.inside(steps, HtmlLocator.role("listitem")))
+          .toHaveCount(valid.recipe.nodes.length);
+      }
+      const chosen = yield* HtmlPlay.fromCase(need(RecipePageCases.aPathChosen));
+      yield* chosen.expect(Locator.inside(steps, Locator.text("fails here"))).toExist();
+      const stepped = yield* HtmlPlay.fromCase(need(RecipePageCases.steppedThrough));
+      yield* stepped.expect(Locator.text("2 of 5")).toExist();
+      const shared = yield* HtmlPlay.fromCase(need(RecipePageCases.aSharedFailurePath));
+      yield* shared.expect(Locator.inside(steps, Locator.text("← 6 steps"))).toExist();
+      const denied = yield* HtmlPlay.fromCase(need(RecipePageCases.aGateDenied));
+      yield* denied.expect(Locator.inside(steps, Locator.text("denied here"))).toExist();
+      const canceled = yield* HtmlPlay.fromCase(need(RecipePageCases.canceled));
+      yield* canceled
+        .expect(HtmlLocator.role("button", { name: "Canceled 12" }))
+        .toHaveAttribute("aria-pressed", "true");
+      const none = yield* HtmlPlay.fromCase(need(RecipePageCases.noSuchRecipe));
+      yield* none.expect(Locator.text("The engine has no recipe by that name.")).toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
 });

@@ -1,0 +1,250 @@
+import type { Outcome } from "@aemeth/core";
+import { touchesOf } from "#domain/spine";
+import type { PathMarks } from "#domain/spine";
+import { cancelKey } from "@aemeth/spine";
+import type { Box, Card, SpineLayout, Terminal, WayTarget } from "@aemeth/spine";
+import type { Html } from "@effect/ui/html";
+import { Icon } from "./icons";
+
+const px = (n: number): string => `${n}px`;
+
+const at = (box: Box) => ({
+  left: px(box.x),
+  top: px(box.y),
+  width: px(box.width),
+  height: px(box.height),
+});
+
+const when = {
+  Succeeded: "If it succeeds",
+  Failed: "If it fails",
+  Approved: "If it is approved",
+  Denied: "If it is denied",
+} as const satisfies Record<Outcome, string>;
+
+const stateClass = {
+  Plain: "",
+  Done: "",
+  Reached: "sel",
+  Next: "same",
+  Ahead: "same",
+  StopsHere: "here",
+  NotReached: "dim",
+} as const;
+
+const endIcon = { Succeeded: "succeeded", Failed: "failed", Cancelled: "cancelled" } as const;
+
+/**
+ * The spine (design decisions 67, 68 and 77): a recipe's steps as cards on one line, each
+ * step's way out in a lane on the right, every ending as a terminal, and `finally` under its
+ * divider. Read-only here; M4 makes it the editor.
+ *
+ * Every position and size is the layout's (`@aemeth/spine`): this only draws. Underneath it is
+ * an ordered list of the steps, each with its ways out in words, which is what a screen reader
+ * and the keyboard get; the lines, the labels on them and the terminals are decoration over it.
+ *
+ * `marks` is a path being shown or stepped through: it is lit by brightness, and red is kept for
+ * where it fails (design decision 73).
+ */
+export const Spine = <M>(
+  h: Html.H<M>,
+  options: { readonly layout: SpineLayout; readonly marks: PathMarks | null },
+) => {
+  const { layout, marks } = options;
+  const taken = (key: string): string =>
+    marks === null ? "" : marks.ways.has(key) ? "lit" : "dim";
+
+  /** Where a way leads, in words. */
+  const leadsTo = (to: WayTarget): string => {
+    if (to._tag === "Card") {
+      return `goes on to ${to.step}`;
+    }
+    if (to._tag === "Join") {
+      return `goes to ${layout.joins.find((each) => each.key === to.key)?.to ?? "another step"}`;
+    }
+    const end = layout.terminals.find((each) => each.key === to.key);
+    return end === undefined ? "ends" : `${end.text}${end.sub === "" ? "" : `, then ${end.sub}`}`;
+  };
+
+  const terminalLit = (terminal: Terminal): string => {
+    if (marks === null) {
+      return "";
+    }
+    const reached =
+      terminal.key === cancelKey
+        ? marks.canceled
+        : !marks.canceled &&
+          layout.ways.some(
+            (way) =>
+              marks.ways.has(way.key) && way.to._tag === "Terminal" && way.to.key === terminal.key,
+          );
+    return reached ? "lit" : "dim";
+  };
+
+  const cardView = (card: Card) => {
+    const mark = marks?.cards.get(card.step);
+    const gate = card.block?.kind === "Gate";
+    const ways = layout.ways.filter((way) => way.from === card.step);
+    return h.li
+      .key(card.step)
+      .class(
+        `scard ${gate ? "gate" : ""} ${card.use.forEach === undefined ? "" : "each"} ${mark === undefined ? "" : stateClass[mark.state]}`,
+      )
+      .attr("aria-current", mark?.state === "Reached" ? "step" : undefined)
+      .style(at(card))
+      .children(
+        h.div
+          .class("scard-main")
+          .style({ height: px(card.base - 2) })
+          .children(
+            h.span.class("muted num").children(String(card.number)),
+            h.span.class("col minw0").children(
+              h.span
+                .class("snm")
+                .children(
+                  h.span.class("ellipsis").children(card.step),
+                  gate ? h.span.class("badge").children("gate") : null,
+                  card.use.forEach === undefined
+                    ? null
+                    : h.span.class("badge").children("for each"),
+                  card.place === "Lane" && card.from > 1
+                    ? h.span
+                        .class("muted small")
+                        .attr("title", `${card.from} steps lead here when they fail or are denied`)
+                        .children(`← ${card.from} steps`)
+                    : null,
+                ),
+              h.span
+                .class("sds")
+                .attr(
+                  "title",
+                  `${card.block?.title ?? ""} · ${card.use.block} v${card.use.version}`,
+                )
+                .children(
+                  h.span
+                    .class("stitle")
+                    .children(card.block?.title ?? "A block this page was not given"),
+                  ` · ${card.use.block} v${card.use.version}`,
+                ),
+            ),
+            h.span
+              .class("sfx")
+              .children(
+                touchesOf(card.use, card.block).map((line, index) =>
+                  h.span.key(String(index)).class("ellipsis").children(line),
+                ),
+              ),
+          ),
+        card.note.length === 0
+          ? null
+          : h.div
+              .class("sx")
+              .children(card.note.map((line, index) => h.span.key(String(index)).children(line))),
+        h.span
+          .class("visually-hidden")
+          .children(ways.map((way) => `${when[way.outcome]}: ${leadsTo(way.to)}. `).join("")),
+      );
+  };
+
+  return h.div
+    .class(`spine ${marks === null ? "" : "marked"}`)
+    .style({ width: px(layout.width), height: px(layout.height) })
+    .children(
+      h.svg
+        .class("spine-lines")
+        .attrs({
+          viewBox: `0 0 ${layout.width} ${layout.height}`,
+          width: String(layout.width),
+          height: String(layout.height),
+          "aria-hidden": "true",
+        })
+        .children(
+          layout.rails.map((line, index) =>
+            h.path
+              .key(`rail/${index}`)
+              .class("rail-line")
+              .attr("d", `M${line.x1} ${line.y1}L${line.x2} ${line.y2}`),
+          ),
+          layout.divider === undefined
+            ? null
+            : h.path
+                .class("divide")
+                .attr(
+                  "d",
+                  `M${layout.divider.x1} ${layout.divider.y1}L${layout.divider.x2} ${layout.divider.y2}`,
+                ),
+          // The ways a shown path takes are drawn last, over those it does not.
+          layout.ways
+            .toSorted((a, b) => Number(taken(a.key) === "lit") - Number(taken(b.key) === "lit"))
+            .map((way) =>
+              h.g
+                .key(way.key)
+                .class(`way ${way.explicit ? "" : "dash"} ${taken(way.key)}`)
+                .children(
+                  way.lines.length === 0
+                    ? null
+                    : h.path.attr(
+                        "d",
+                        way.lines
+                          .map((line) => `M${line.x1} ${line.y1}L${line.x2} ${line.y2}`)
+                          .join(""),
+                      ),
+                  way.tip === undefined
+                    ? null
+                    : h.path.class("tip").attr("d", `M${way.tip.x} ${way.tip.y}l-7 -4v8z`),
+                ),
+            ),
+        ),
+      layout.ways.map((way) =>
+        way.label === undefined
+          ? null
+          : h.span
+              .key(`label/${way.key}`)
+              .class(`way-label ${taken(way.key)}`)
+              .attr("aria-hidden", "true")
+              .style({ left: px(way.label.x), top: px(way.label.y - 14) })
+              .children(way.label.text),
+      ),
+      layout.heads.map((head) =>
+        h.div
+          .key(`head/${head.section}`)
+          .class("shead")
+          .style(at(head))
+          .children(
+            h.span.children(head.section === "Main" ? "Main path" : "Finally"),
+            head.section === "Finally"
+              ? h.span
+                  .class("muted regular")
+                  .children("always runs, after any ending, in this order")
+              : null,
+          ),
+      ),
+      h.ol.class("spine-steps").attr("aria-label", "Steps").children(layout.cards.map(cardView)),
+      layout.terminals.map((terminal) =>
+        h.span
+          .key(`end/${terminal.key}`)
+          .class(`sterm r-${terminal.ending.result.toLowerCase()} ${terminalLit(terminal)}`)
+          .attr("aria-hidden", "true")
+          .style(at(terminal))
+          .children(
+            h.span.class("sterm-icon").children(Icon(h, endIcon[terminal.ending.result])),
+            h.span
+              .class("sterm-text")
+              .children(
+                terminal.text,
+                terminal.sub === ""
+                  ? null
+                  : h.span.class("sterm-sub").children(` · ${terminal.sub}`),
+              ),
+          ),
+      ),
+      layout.joins.map((join) =>
+        h.span
+          .key(`join/${join.key}`)
+          .class(`sterm ${taken(join.key)}`)
+          .attr("aria-hidden", "true")
+          .style(at(join))
+          .children(join.text),
+      ),
+    );
+};

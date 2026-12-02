@@ -83,7 +83,8 @@ const keyOf = (origin: Origin): string | undefined => {
   }
 };
 
-const kindOf = (type: DataType | undefined): string => {
+/** What a value is, in a word or two: a resource's kind, or its type. */
+export const kindOf = (type: DataType | undefined): string => {
   if (type === undefined) {
     return "";
   }

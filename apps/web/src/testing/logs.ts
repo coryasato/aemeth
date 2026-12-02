@@ -1,6 +1,6 @@
 import { blockSpecs } from "@aemeth/blocks";
-import { RunEvent, RunId, StepId, validateDocument } from "@aemeth/core";
-import type { BlockSpec, Path, RecipeWithBlocks, ValidRecipe } from "@aemeth/core";
+import { RecipeId, RunEvent, RunId, StepId, validateDocument } from "@aemeth/core";
+import type { BlockSpec, Path, RecipeResponse, RecipeWithBlocks, ValidRecipe } from "@aemeth/core";
 import { play, scriptOf } from "@aemeth/core/testing";
 import { recipeFiles } from "@aemeth/recipes";
 import { Result, Schema } from "effect";
@@ -43,11 +43,18 @@ export const recipeWithBlocks = (id: string): RecipeWithBlocks => {
   return { recipe: valid.recipe, blocks: catalog.filter((block) => used.has(block)) };
 };
 
+/** What `GET /api/recipes/:id` answers for a recipe file whose blocks all have code. */
+export const recipeResponse = (id: string): RecipeResponse => ({
+  ...recipeWithBlocks(id),
+  runnable: true,
+});
+
 const decodeLog = Schema.decodeUnknownSync(Schema.Array(RunEvent));
 
 /** A step's id, or a run's, from its text: one that is not an id fails the test that wrote it. */
 export const stepId = Schema.decodeUnknownSync(StepId);
 export const runIdOf = Schema.decodeUnknownSync(RunId);
+export const recipeIdOf = Schema.decodeUnknownSync(RecipeId);
 
 /** The log of a run that took the path, played to its end. */
 export const playPath = (valid: ValidRecipe, path: Path): ReadonlyArray<RunEvent> => {

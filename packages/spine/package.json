@@ -1,0 +1,17 @@
+{
+  "name": "@aemeth/spine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aemeth/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@aemeth/blocks": "workspace:*",
+    "@aemeth/recipes": "workspace:*",
+    "effect": "4.1.7"
+  }
+}
