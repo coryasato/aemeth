@@ -13,6 +13,7 @@ import { AsyncResult } from "effect/reactivity";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { Placeholder } from "./pages/Placeholder";
 import { RunListPage } from "./pages/RunListPage";
+import { RunPage } from "./pages/runs/RunPage";
 import { AppRoute } from "./routes";
 
 const AppMessage = UiSchema.TaggedEnum({
@@ -22,6 +23,7 @@ const AppMessage = UiSchema.TaggedEnum({
   ClickedReload: {},
   ClickedTheme: {},
   RequestedThemeRunListPage: { theme: Theme },
+  RequestedThemeRunPage: { theme: Theme },
 });
 
 /**
@@ -118,6 +120,7 @@ const AppNoDeps = Html.component({
       return $.evolve({ theme }).run(SaveTheme.make({ theme }));
     },
     RequestedThemeRunListPage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
+    RequestedThemeRunPage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
   },
   subscriptions: ($) => [
     Router.subscription(AppRoute, $.model.route, (route) => AppMessage.ChangedRoute({ route })),
@@ -187,11 +190,13 @@ const AppNoDeps = Html.component({
               },
             }),
           Run: (r) =>
-            Placeholder(h, {
-              tools: [ThemeButton(h, model.theme, AppMessage.ClickedTheme())],
-              title: "Run",
-              says: `The page of run ${r.params.runId} is built in M3 Part E.`,
-              back: AppRoute.Runs.href({ search: { run: r.params.runId } }),
+            RunPage(h, {
+              // One instance a run: another run's page starts fresh.
+              key: r.params.runId,
+              props: { route: r, timeZone: h.props.timeZone, theme: model.theme },
+              onEmit: {
+                RequestedTheme: ({ theme }) => AppMessage.RequestedThemeRunPage({ theme }),
+              },
             }),
           Recipes: () =>
             Placeholder(h, {

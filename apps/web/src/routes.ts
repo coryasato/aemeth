@@ -9,6 +9,9 @@ import { Effect, Schema } from "effect";
  */
 const start = Schema.optional(Schema.String);
 
+/** Which of a run's three views its left pane shows. */
+export const RunView = Schema.Literals(["timeline", "log", "resources"]);
+
 /** The app's routes. Pages build links from these; only `App` navigates with them. */
 export const AppRoute = Route.union({
   /** The run list, with its filters and the run selected for the preview (design decisions 58 to 62). */
@@ -27,11 +30,13 @@ export const AppRoute = Route.union({
   Run: Route.make("/runs/:runId", {
     params: { runId: RunId },
     search: {
-      view: Schema.Literals(["timeline", "log", "resources"]).pipe(
-        Schema.withDecodingDefaultKey(Effect.succeed("timeline" as const)),
-      ),
+      view: RunView.pipe(Schema.withDecodingDefaultKey(Effect.succeed("timeline" as const))),
       step: Schema.optional(StepId),
+      /** Set when the row selected is the step's undo, which is a row of its own. */
+      undo: Schema.optional(Schema.Literal("1")),
       event: Schema.optional(Schema.FiniteFromString),
+      /** The resource selected in the Resources tab, by its column's key. */
+      resource: Schema.optional(Schema.String),
       start,
     },
   }),

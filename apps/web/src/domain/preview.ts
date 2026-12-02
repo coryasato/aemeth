@@ -1,13 +1,17 @@
 import { failedCleanups, replay } from "@aemeth/core";
 import type { Attempt, RunEvent, RunState } from "@aemeth/core";
-import { Result } from "effect";
+import { Result, Schema } from "effect";
 
 // What the run list's preview says of a run (design decision 62): why it ended, what it was
 // started with, and its work as far as the log goes. All of it is read from the run's log
 // through core's `replay`; nothing here decides what a recipe does next.
 
 /** A piece of a sentence: words, or a name the page sets as code. */
-export type Segment = { readonly text: string } | { readonly code: string };
+export const Segment = Schema.Union([
+  Schema.Struct({ text: Schema.String }),
+  Schema.Struct({ code: Schema.String }),
+]);
+export type Segment = typeof Segment.Type;
 
 /** How a piece of work stands, as the preview marks it. */
 export type Mark = "succeeded" | "failed" | "running" | "waiting" | "cancelled";
@@ -73,12 +77,12 @@ const workOf = (event: RunEvent): string | null => {
   }
 };
 
-const code = (text: string): Segment => ({ code: text });
-const text = (words: string): Segment => ({ text: words });
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const code = (text: string): Segment => ({ code: text });
+export const text = (words: string): Segment => ({ text: words });
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Why the run is where it is, as a sentence. */
-const whyOf = (state: RunState, events: ReadonlyArray<RunEvent>): ReadonlyArray<Segment> => {
+export const whyOf = (state: RunState, events: ReadonlyArray<RunEvent>): ReadonlyArray<Segment> => {
   switch (state._tag) {
     case "NotStarted":
       return [text("The run has not started.")];

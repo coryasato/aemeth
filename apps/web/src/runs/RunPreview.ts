@@ -1,4 +1,4 @@
-import type { RunEvent, RunSummary } from "@aemeth/core";
+import type { RecipeWithBlocks, RunEvent, RunSummary } from "@aemeth/core";
 import { Icon } from "#components/icons";
 import type { IconName } from "#components/icons";
 import { Actor, StateChip } from "#components/StateChip";
@@ -6,11 +6,15 @@ import { previewOf } from "#domain/preview";
 import type { Mark, Segment } from "#domain/preview";
 import { refusalOf } from "#domain/refusal";
 import type { ApiRefused } from "#domain/refusal";
+import { resourcesOf, touchedLines } from "#domain/resources";
 import { clockSeconds, dayLabel, dayOf, duration } from "#domain/time";
+import { timelineOf } from "#domain/timeline";
+import { validOf } from "#domain/valid";
 import { wordsOf } from "#domain/wording";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import type { AsyncResult } from "effect/reactivity";
+import { Result } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { tookOf } from "./RunRow";
 
 const markIcon = {
@@ -35,7 +39,8 @@ const Pair = <M, C extends View.Children<M>>(h: Html.H<M>, name: string, value: 
 
 /**
  * The selected run beside the list: does it need opening? Why it ended, what it was started
- * with, and its work (design decision 62). No tabs and no event log: those are its page's.
+ * with, its work and what it touched (design decision 62). No tabs and no event log: those are
+ * its page's.
  */
 export const RunPreview = <M>(
   h: Html.H<M>,
@@ -43,6 +48,8 @@ export const RunPreview = <M>(
     readonly run: RunSummary;
     readonly title: string;
     readonly events: AsyncResult.AsyncResult<ReadonlyArray<RunEvent>, ApiRefused>;
+    /** The recipe the run started with: what its steps touch is read from it. */
+    readonly recipe: AsyncResult.AsyncResult<RecipeWithBlocks, ApiRefused>;
     readonly now: number;
     readonly zone: string;
     readonly href: string;
@@ -93,6 +100,19 @@ export const RunPreview = <M>(
                         : `${step.items} items · ${duration(step.took)}`,
                     ),
                 );
+            // What the run touched, from its recipe's path and its log, as its page's Resources
+            // tab draws it. Left out while the recipe is read, or if it does not explain the log.
+            const touched = AsyncResult.isSuccess(options.recipe)
+              ? Result.match(validOf(options.recipe.value), {
+                  onFailure: () => [],
+                  onSuccess: (valid) =>
+                    Result.match(timelineOf(valid, events.value), {
+                      onFailure: () => [],
+                      onSuccess: (timeline) =>
+                        touchedLines(resourcesOf(valid, timeline, events.value)),
+                    }),
+                })
+              : [];
             return [
               Sentence(h, preview.why),
               h.section
@@ -109,6 +129,22 @@ export const RunPreview = <M>(
                       fin.map(line),
                     ),
                 ),
+              touched.length === 0
+                ? null
+                : h.section
+                    .class("col gap6")
+                    .children(
+                      h.h2.class("h2").children("What it touched"),
+                      h.dl
+                        .class("kv")
+                        .children(
+                          touched.flatMap((line) =>
+                            Pair(h, line.label, [
+                              h.span.class(line.open ? "ink-failed" : "").children(line.says),
+                            ]),
+                          ),
+                        ),
+                    ),
               preview.inputs.length === 0
                 ? null
                 : h.section

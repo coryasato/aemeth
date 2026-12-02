@@ -11,6 +11,7 @@ import { dayLabel } from "#domain/time";
 import { filterLabel, wordsOf } from "#domain/wording";
 import { CountRuns } from "#queries/CountRuns";
 import { GetRunEvents } from "#queries/GetRunEvents";
+import { GetRunRecipe } from "#queries/GetRunRecipe";
 import { ListAttention } from "#queries/ListAttention";
 import { ListRecipes } from "#queries/ListRecipes";
 import { ListRuns } from "#queries/ListRuns";
@@ -126,6 +127,15 @@ export const RunListPageNoDeps = Html.component({
       query: GetRunEvents,
       // Another run's log under this run's header would say the wrong thing: none is shown
       // until the selected run's arrives.
+      dropPrevious: true,
+      args: ({ model, props }) =>
+        model.preview && props.route.search.run !== undefined
+          ? { runId: props.route.search.run }
+          : undefined,
+    },
+    // What the selected run touched is read from the recipe it started with.
+    recipe: {
+      query: GetRunRecipe,
       dropPrevious: true,
       args: ({ model, props }) =>
         model.preview && props.route.search.run !== undefined
@@ -522,6 +532,7 @@ export const RunListPageNoDeps = Html.component({
                 run: selectedRun,
                 title: titleOf(selectedRun),
                 events: h.queries.events,
+                recipe: h.queries.recipe,
                 now: pageAt ?? selectedRun.startedAt,
                 zone,
                 href: hrefOf(selectedRun),
@@ -590,6 +601,7 @@ export const RunListPage = RunListPageNoDeps.pipe(
       CountRuns.layer,
       ListRecipes.layer,
       GetRunEvents.layer,
+      GetRunRecipe.layer,
     ),
   ),
 );

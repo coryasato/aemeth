@@ -1,0 +1,451 @@
+import { RunEvent, RunId, StepId } from "@aemeth/core";
+import { ConfirmDialog } from "#components/ConfirmDialog";
+import { Sentence } from "#components/Sentence";
+import { AnswerWords } from "#domain/consequences";
+import { approvedOutputs, checkedOf, checkKey, GateList, wordsOfName } from "#domain/gate";
+import { ApiRefusal } from "#domain/refusal";
+import { RunsTag } from "#domain/tags";
+import { wordsOf } from "#domain/wording";
+import { Api } from "#services/Api";
+import { Command, Component, UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Effect, Layer, Schema } from "effect";
+
+/** The two answers a gate takes. */
+export const Decision = Schema.Literals(["Approve", "Deny"]);
+
+/** Where a decision stands: nothing asked, asked and not confirmed, sent, or refused. */
+const GateStage = UiSchema.TaggedEnum({
+  Choosing: {},
+  Confirming: { decision: Decision },
+  Submitting: { decision: Decision },
+  Refused: { refusal: ApiRefusal },
+});
+
+export const GatePanelMessage = UiSchema.TaggedEnum({
+  ToggledItem: { key: Schema.String, checked: Schema.Boolean },
+  ClickedCheckAll: { output: Schema.String },
+  ClickedCheckNone: { output: Schema.String },
+  UpdatedFilter: { output: Schema.String, text: Schema.String },
+  ClickedApprove: {},
+  ClickedDeny: {},
+  ConsideredApprove: {},
+  ConsideredDeny: {},
+  LeftAnswers: {},
+  RequestedCloseConfirm: {},
+  ClickedConfirm: {},
+  SucceededAnswerGate: { event: RunEvent },
+  FailedAnswerGate: { refusal: ApiRefusal },
+});
+
+export const GatePanelEvents = UiSchema.TaggedEnum({
+  /** The gate was answered: the event the engine appended. */
+  Answered: { event: RunEvent },
+  /** The values the person asks to check, or to uncheck. The page holds what is checked. */
+  RequestedCheck: { keys: Schema.Array(Schema.String) },
+  RequestedUncheck: { keys: Schema.Array(Schema.String) },
+  /** The answer whose button has the focus or the pointer, for the timeline's marks. */
+  Considered: { decision: Schema.NullOr(Decision) },
+});
+
+const answered = Effect.match({
+  onSuccess: (event: RunEvent) => GatePanelMessage.SucceededAnswerGate({ event }),
+  onFailure: (error: { readonly refusal: ApiRefusal }) =>
+    GatePanelMessage.FailedAnswerGate({ refusal: error.refusal }),
+});
+
+/** Approves a gate with the values checked. The run's queries read again, so the answer shows at once. */
+export class ApproveGate extends Command.Service<ApproveGate>()("runs/ApproveGate", {
+  args: { runId: RunId, step: StepId, outputs: Schema.Record(Schema.String, Schema.Json) },
+  success: GatePanelMessage,
+  invalidates: () => [RunsTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api;
+      return ({ outputs, runId, step }) => api.approve(runId, step, outputs).pipe(answered);
+    }),
+  );
+}
+
+/** Denies a gate. */
+export class DenyGate extends Command.Service<DenyGate>()("runs/DenyGate", {
+  args: { runId: RunId, step: StepId },
+  success: GatePanelMessage,
+  invalidates: () => [RunsTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api;
+      return ({ runId, step }) => api.deny(runId, step).pipe(answered);
+    }),
+  );
+}
+
+const GatePanelProps = Schema.Struct({
+  runId: RunId,
+  step: StepId,
+  /** The gate's own title, from its block. */
+  title: Schema.String,
+  /** How long it has waited, in words. */
+  waited: Schema.String,
+  lists: Schema.Array(GateList),
+  /** What is checked, as `checkKey` writes it. The page's: the timeline counts it too. */
+  checked: Schema.Array(Schema.String),
+  ifApproved: AnswerWords,
+  ifDenied: AnswerWords,
+  /** Who is signed in, to say whose name goes into the log. */
+  me: Schema.NullOr(Schema.String),
+});
+
+const filtered = (list: GateList, text: string) => {
+  const needle = text.trim().toLowerCase();
+  return needle === ""
+    ? list.items
+    : list.items.filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(needle));
+};
+
+/**
+ * An open gate, across its run's page (design decisions 28, 39, 65 and 81): what is to be
+ * approved, what each answer will do, and the two buttons, each of which opens a dialog and
+ * commits nothing by itself. Nothing is checked until the person checks it, and approving
+ * nothing is an answer.
+ */
+export const GatePanelNoDeps = Html.component({
+  name: "GatePanel",
+  props: GatePanelProps,
+  model: Schema.Struct({
+    stage: GateStage,
+    /** The text each list is filtered by, by the list's output. */
+    filters: Schema.Record(Schema.String, Schema.String),
+  }),
+  message: GatePanelMessage,
+  events: GatePanelEvents,
+  // A decision asked for before Back is not one after it.
+  restore: (model) => ({ ...model, stage: GateStage.Choosing() }),
+}).make({
+  init: () => ({ stage: GateStage.Choosing(), filters: {} }),
+  update: {
+    ToggledItem: ($, { checked, key }) =>
+      $.model.stage._tag !== "Choosing"
+        ? $.model
+        : $.emit(
+            checked
+              ? GatePanelEvents.RequestedCheck({ keys: [key] })
+              : GatePanelEvents.RequestedUncheck({ keys: [key] }),
+          ),
+    ClickedCheckAll: ($, { output }) =>
+      $.model.stage._tag !== "Choosing"
+        ? $.model
+        : $.emit(
+            GatePanelEvents.RequestedCheck({
+              keys: $.props.lists
+                .filter((list) => list.output === output)
+                .flatMap((list) => list.items.map((item) => checkKey(list, item))),
+            }),
+          ),
+    ClickedCheckNone: ($, { output }) =>
+      $.model.stage._tag !== "Choosing"
+        ? $.model
+        : $.emit(
+            GatePanelEvents.RequestedUncheck({
+              keys: $.props.lists
+                .filter((list) => list.output === output)
+                .flatMap((list) => list.items.map((item) => checkKey(list, item))),
+            }),
+          ),
+    UpdatedFilter: ($, { output, text }) =>
+      $.evolve({ filters: (filters) => ({ ...filters, [output]: text }) }),
+    ClickedApprove: ($) =>
+      $.model.stage._tag === "Choosing"
+        ? $.evolve({ stage: GateStage.Confirming({ decision: "Approve" }) })
+        : $.model,
+    ClickedDeny: ($) =>
+      $.model.stage._tag === "Choosing"
+        ? $.evolve({ stage: GateStage.Confirming({ decision: "Deny" }) })
+        : $.model,
+    ConsideredApprove: ($) => $.emit(GatePanelEvents.Considered({ decision: "Approve" })),
+    ConsideredDeny: ($) => $.emit(GatePanelEvents.Considered({ decision: "Deny" })),
+    LeftAnswers: ($) => $.emit(GatePanelEvents.Considered({ decision: null })),
+    // The way back from a question, and from a refusal once it is read.
+    RequestedCloseConfirm: ($) =>
+      $.model.stage._tag === "Confirming" || $.model.stage._tag === "Refused"
+        ? $.evolve({ stage: GateStage.Choosing() })
+        : $.model,
+    ClickedConfirm: ($) => {
+      const { stage } = $.model;
+      // One decision is in flight at a time: a second press while it is sends nothing.
+      if (stage._tag !== "Confirming") {
+        return $.model;
+      }
+      const next = $.evolve({ stage: GateStage.Submitting({ decision: stage.decision }) });
+      return stage.decision === "Deny"
+        ? next.run(DenyGate.make({ runId: $.props.runId, step: $.props.step }))
+        : next.run(
+            ApproveGate.make({
+              runId: $.props.runId,
+              step: $.props.step,
+              // Built from the lists the gate showed: only values that were shown are sent.
+              outputs: approvedOutputs($.props.lists, $.props.checked),
+            }),
+          );
+    },
+    SucceededAnswerGate: ($, { event }) =>
+      $.model.stage._tag === "Submitting"
+        ? $.evolve({ stage: GateStage.Choosing() }).emit(GatePanelEvents.Answered({ event }))
+        : $.model,
+    FailedAnswerGate: ($, { refusal }) =>
+      $.model.stage._tag === "Submitting"
+        ? $.evolve({ stage: GateStage.Refused({ refusal }) })
+        : $.model,
+  },
+  view: (h, model) => {
+    const { props } = h;
+    const { stage } = model;
+    const count = props.lists.reduce((sum, list) => sum + checkedOf(list, props.checked).length, 0);
+    const shown = props.lists.reduce((sum, list) => sum + list.items.length, 0);
+    const choosing = props.lists.length > 0;
+    const approveLabel = !choosing
+      ? "Approve…"
+      : count === 0
+        ? "Approve, nothing checked…"
+        : `Approve ${count} ${count === 1 ? "item" : "items"}…`;
+    const decision =
+      stage._tag === "Confirming" || stage._tag === "Submitting" ? stage.decision : null;
+    const sending = stage._tag === "Submitting";
+    const as = props.me === null ? "" : `, as ${props.me}`;
+
+    const dialogBody = () => {
+      if (stage._tag === "Refused") {
+        const words = wordsOf(stage.refusal);
+        return [
+          h.p.class("prose").attr("role", "alert").children(words.says),
+          h.p.class("prose muted").children(words.next),
+        ];
+      }
+      if (decision === "Deny") {
+        return [
+          ...props.ifDenied.lines.map((line) => Sentence(h, line)),
+          h.p
+            .class("prose")
+            .children("Deny when this run should not go on, not to keep everything."),
+          h.p
+            .class("prose muted")
+            .children(
+              "Your name and the time go into the run's log. A denial cannot be taken back: start a new run to ask again.",
+            ),
+        ];
+      }
+      const picked = props.lists.flatMap((list) => checkedOf(list, props.checked));
+      return [
+        h.p
+          .class("prose")
+          .children(
+            !choosing
+              ? `You are approving${as}.`
+              : count === 0
+                ? `You are approving${as}, that none of the ${shown} listed is acted on.`
+                : `You are approving${as}:`,
+          ),
+        picked.length === 0
+          ? null
+          : h.ul.class("plain picked").children(
+              picked
+                .slice(0, 12)
+                .map((item, index) => h.li.key(String(index)).children(item.label)),
+              picked.length > 12
+                ? h.li.class("muted").children(`and ${picked.length - 12} more`)
+                : null,
+            ),
+        ...props.ifApproved.lines.map((line) => Sentence(h, line)),
+        props.ifApproved.irreversible
+          ? h.p.class("prose strong").children("It cannot be undone.")
+          : null,
+        choosing && count > 0
+          ? h.p.class("prose").children("Nothing you left unchecked is touched.")
+          : null,
+        h.p.class("prose muted").children("Your name and the time go into the run's log."),
+      ];
+    };
+
+    return h.section
+      .class("gatebox")
+      .attr("aria-label", "Approval")
+      .children(
+        h.div.class("row wrap spread").children(
+          h.div
+            .class("col gap2")
+            .children(
+              h.span
+                .class("h2 ink-waiting")
+                .children(`Gate · ${props.step} · waiting for a person for ${props.waited}`),
+              h.span.class("title").children(props.title),
+            ),
+          h.div
+            .class("row wrap")
+            .on("pointerleave", GatePanelMessage.LeftAnswers())
+            .children(
+              h.button
+                .class("btn")
+                .attr("type", "button")
+                .on("click", GatePanelMessage.ClickedDeny())
+                .on("focus", GatePanelMessage.ConsideredDeny())
+                .on("blur", GatePanelMessage.LeftAnswers())
+                .on("pointerenter", GatePanelMessage.ConsideredDeny())
+                .children("Deny…"),
+              h.button
+                .class("btn btn-primary")
+                .attr("type", "button")
+                .on("click", GatePanelMessage.ClickedApprove())
+                .on("focus", GatePanelMessage.ConsideredApprove())
+                .on("blur", GatePanelMessage.LeftAnswers())
+                .on("pointerenter", GatePanelMessage.ConsideredApprove())
+                .children(h.span.class("btn-label").children(approveLabel)),
+            ),
+        ),
+        h.div.class(choosing ? "gate" : "gate one").children(
+          !choosing
+            ? null
+            : h.div.class("col gap6 minw0").children(
+                props.lists.flatMap((list) => {
+                  const text = model.filters[list.output] ?? "";
+                  const items = filtered(list, text);
+                  const checked = checkedOf(list, props.checked).length;
+                  const name = wordsOfName(list.input);
+                  const all = checked === list.items.length && list.items.length > 0;
+                  return [
+                    h.div
+                      .key(`${list.output}/head`)
+                      .class("row spread")
+                      .children(
+                        h.span
+                          .class("h2")
+                          .children(`${name} · ${checked} of ${list.items.length} checked`),
+                        h.span.class("row gap6").children(
+                          list.items.length <= 6
+                            ? null
+                            : h.input
+                                .class("input tiny")
+                                .attrs({
+                                  type: "search",
+                                  "aria-label": `Filter ${name}`,
+                                  placeholder: "Filter",
+                                })
+                                .value(text)
+                                .on("input", ({ value }) =>
+                                  GatePanelMessage.UpdatedFilter({
+                                    output: list.output,
+                                    text: value,
+                                  }),
+                                ),
+                          list.items.length === 0
+                            ? null
+                            : h.button
+                                .class("mini")
+                                .attr("type", "button")
+                                .on(
+                                  "click",
+                                  all
+                                    ? GatePanelMessage.ClickedCheckNone({ output: list.output })
+                                    : GatePanelMessage.ClickedCheckAll({ output: list.output }),
+                                )
+                                .children(all ? "Check none" : `Check all ${list.items.length}`),
+                        ),
+                      ),
+                    h.div
+                      .key(`${list.output}/list`)
+                      .class("checks")
+                      .attrs({ role: "group", "aria-label": name })
+                      .children(
+                        list.items.length === 0
+                          ? h.span.class("muted small check").children("Nothing was listed.")
+                          : items.length === 0
+                            ? h.span
+                                .class("muted small check")
+                                .children("Nothing matches the filter.")
+                            : null,
+                        items.map((item) => {
+                          const key = checkKey(list, item);
+                          const on = props.checked.includes(key);
+                          return h.label
+                            .key(key)
+                            .class("check")
+                            .children(
+                              h.input
+                                .attr("type", "checkbox")
+                                .checked(on)
+                                .on("change", ({ checked: now }) =>
+                                  GatePanelMessage.ToggledItem({ key, checked: now }),
+                                ),
+                              h.span.class("ellipsis").children(item.label),
+                              h.span.class("muted small hint").children(item.hint),
+                            );
+                        }),
+                      ),
+                  ];
+                }),
+                h.span
+                  .class("muted small")
+                  .children("Each list scrolls to its end · nothing is checked until you check it"),
+              ),
+          h.div.class("col gap12 minw0").children(
+            h.div.class("col gap4").children(
+              h.span.class("strong").children("If you approve"),
+              props.ifApproved.lines.map((line) => Sentence(h, line)),
+              props.ifApproved.choice
+                ? h.p.class("prose strong").children("Nothing you leave unchecked is touched.")
+                : null,
+            ),
+            h.div.class("col gap4").children(
+              h.span.class("strong").children("If you deny"),
+              props.ifDenied.lines.map((line) => Sentence(h, line)),
+            ),
+          ),
+        ),
+        ConfirmDialog(h, {
+          open: stage._tag !== "Choosing",
+          title:
+            stage._tag === "Refused"
+              ? "The answer was not taken"
+              : decision === "Deny"
+                ? "Deny this approval?"
+                : !choosing
+                  ? "Approve?"
+                  : count === 0
+                    ? "Approve, with nothing checked?"
+                    : `Approve ${count} ${count === 1 ? "item" : "items"}?`,
+          back: stage._tag === "Refused" ? "Close" : "Go back",
+          closed: GatePanelMessage.RequestedCloseConfirm(),
+          body: dialogBody(),
+          action: [
+            stage._tag === "Refused"
+              ? null
+              : h.button
+                  .class(decision === "Deny" ? "btn btn-danger tall" : "btn btn-primary tall")
+                  .attrs({ type: "button", "aria-busy": sending ? "true" : undefined })
+                  .on("click", GatePanelMessage.ClickedConfirm())
+                  .children(
+                    h.span
+                      .class("btn-label")
+                      .children(
+                        sending
+                          ? "Sending…"
+                          : decision === "Deny"
+                            ? "Deny"
+                            : props.ifApproved.irreversible
+                              ? "Approve, it cannot be undone"
+                              : "Approve",
+                      ),
+                  ),
+          ],
+        }),
+      );
+  },
+});
+
+/** The gate panel with its two Commands. */
+export const GatePanel = GatePanelNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(ApproveGate.layer, DenyGate.layer).pipe(Layer.provideMerge(Api.layer)),
+  ),
+);

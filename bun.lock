@@ -51,6 +51,8 @@
         "effect": "4.1.7",
       },
       "devDependencies": {
+        "@aemeth/blocks": "workspace:*",
+        "@aemeth/recipes": "workspace:*",
         "@effect/platform-node": "4.1.7",
         "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82",
         "@effect/vitest": "4.1.7",

@@ -32,6 +32,8 @@ const pairs: ReadonlyArray<Pair> = [
   ...chip("undoing"),
   ...chip("succeeded"),
   ...chip("failed"),
+  // The banner of a run that needs attention sets its sentences on the failed fill.
+  ...text("text", ["failed-fill"]),
   // Needs attention is always boxed: its text is never read on the page.
   ...text("attention-text", ["attention-fill"]),
   // The solid chip has no border, so its fill must stand out from the page by itself.

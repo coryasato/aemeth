@@ -4,10 +4,15 @@ import { RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
 import { Query } from "@effect/ui";
 import { Effect, Result, Schema } from "effect";
+import type { Cause } from "effect";
 import type { AsyncResult } from "effect/reactivity";
 
 /** The refusals a later read may not repeat: no answer, or the index away for a moment. */
 const retried = new Set(["Unreachable", "IndexUnavailable"]);
+
+/** Whether a failed read is worth asking again: the engine may answer next time. */
+export const mayAnswerLater = (cause: Cause.Cause<ApiRefused>): boolean =>
+  retried.has(refusalOf(cause).error);
 
 const final = new Set(["Succeeded", "Failed", "Cancelled", "NeedsAttention"]);
 
@@ -29,7 +34,7 @@ export const pollsAgain = (
   result._tag === "Success"
     ? !isOver(result.value)
     : result._tag === "Failure"
-      ? retried.has(refusalOf(result.cause).error)
+      ? mayAnswerLater(result.cause)
       : true;
 
 /** A run's log. Read every 2 seconds until it is over, then once (decision 0013). */

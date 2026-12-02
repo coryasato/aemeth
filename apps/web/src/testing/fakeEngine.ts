@@ -1,5 +1,13 @@
-import type { Me, RecipeSummary, Refusal, RunEvent, RunSummary } from "@aemeth/core";
-import { Effect, Layer } from "effect";
+import type {
+  Me,
+  RecipeSummary,
+  RecipeWithBlocks,
+  Refusal,
+  RunEvent,
+  RunSummary,
+} from "@aemeth/core";
+import { RunEvent as RunEventSchema } from "@aemeth/core";
+import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 /**
@@ -12,7 +20,13 @@ export type EngineState = {
   attention: Array<RunSummary>;
   recipes: ReadonlyArray<RecipeSummary>;
   events: Map<string, ReadonlyArray<RunEvent>>;
+  /** The recipe each run started with, by the run's id. */
+  runRecipes: Map<string, RecipeWithBlocks>;
+  /** Every write received, in order: its path and its body. */
+  posted: Array<{ readonly path: string; readonly body: unknown }>;
   refuse: { readonly status: number; readonly body: Refusal } | null;
+  /** The refusal every write gets, while reads are answered as usual. */
+  refuseWrites: { readonly status: number; readonly body: Refusal } | null;
   /** Every path asked for, with its search, in order. */
   asked: Array<string>;
 };
@@ -23,7 +37,10 @@ export const engineState = (overrides: Partial<EngineState> = {}): EngineState =
   attention: [],
   recipes: [],
   events: new Map(),
+  runRecipes: new Map(),
+  posted: [],
   refuse: null,
+  refuseWrites: null,
   asked: [],
   ...overrides,
 });
@@ -37,17 +54,23 @@ const states = [
   "NeedsAttention",
 ] as const;
 
+const decodeEvent = Schema.decodeUnknownSync(RunEventSchema);
+
 /** What the fake engine answers: a status and a body, sent as JSON. */
 type Answer = { readonly status: number; readonly body: unknown };
 
 /** The answer to one request, as the engine's API would give it under `/api`. */
-const answer = (state: EngineState, url: URL): Answer => {
+const answer = (state: EngineState, url: URL, method: string, body: unknown): Answer => {
   state.asked.push(`${url.pathname}${url.search}`);
   if (state.refuse !== null) {
     return state.refuse;
   }
   const path = url.pathname;
   const search = url.searchParams;
+  if (method === "POST") {
+    state.posted.push({ path, body });
+    return state.refuseWrites ?? write(state, path, body);
+  }
   if (path === "/api/me") {
     return { status: 200, body: state.me };
   }
@@ -83,11 +106,76 @@ const answer = (state: EngineState, url: URL): Answer => {
   const events = /^\/api\/runs\/([^/]+)\/events$/u.exec(path);
   if (events !== null) {
     const log = state.events.get(decodeURIComponent(events[1] ?? ""));
+    const after = search.has("after") ? Number(search.get("after")) : -1;
     return log === undefined
       ? { status: 404, body: { error: "RunNotFound", runId: events[1] } }
-      : { status: 200, body: { events: log } };
+      : { status: 200, body: { events: log.filter((event) => event.seq > after) } };
+  }
+  const recipe = /^\/api\/runs\/([^/]+)\/recipe$/u.exec(path);
+  if (recipe !== null) {
+    const found = state.runRecipes.get(decodeURIComponent(recipe[1] ?? ""));
+    return found === undefined
+      ? { status: 404, body: { error: "RunNotFound", runId: recipe[1] } }
+      : { status: 200, body: found };
   }
   return { status: 404, body: { error: "NotFound" } };
+};
+
+/**
+ * A write, as the engine takes it: an answer to a gate or a cancel appends the event to the
+ * run's log with the caller as its `by`, and an acknowledgment is written on the run's row. The
+ * fake checks nothing the engine checks; a test that wants a refusal sets `refuse`.
+ */
+const write = (state: EngineState, path: string, body: unknown): Answer => {
+  const parts = /^\/api\/runs\/([^/]+)\/(.+)$/u.exec(path);
+  const runId = decodeURIComponent(parts?.[1] ?? "");
+  const verb = parts?.[2] ?? "";
+  if (verb === "acknowledge") {
+    const index = state.runs.findIndex((run) => run.runId === runId);
+    const run = state.runs[index];
+    if (run === undefined || run.state !== "NeedsAttention") {
+      return {
+        status: 409,
+        body: { error: "AcknowledgmentRefused", reason: "NotNeedsAttention" },
+      };
+    }
+    const note =
+      typeof body === "object" && body !== null && "note" in body ? String(body.note) : "";
+    const acknowledged = run.acknowledged ?? {
+      by: state.me.actor,
+      at: run.endedAt + 60_000,
+      note,
+    };
+    state.runs[index] = { ...run, acknowledged };
+    state.attention = state.attention.filter((each) => each.runId !== runId);
+    return { status: 200, body: { acknowledged } };
+  }
+  const log = state.events.get(runId);
+  const last = log?.at(-1);
+  if (log === undefined || last === undefined) {
+    return { status: 404, body: { error: "RunNotFound", runId } };
+  }
+  const envelope = {
+    eventSchemaVersion: 1 as const,
+    runId: last.runId,
+    seq: last.seq + 1,
+    at: last.at + 1000,
+    recipe: last.recipe,
+  };
+  const gate = /^gates\/([^/]+)\/(approve|deny)$/u.exec(verb);
+  const step = decodeURIComponent(gate?.[1] ?? "");
+  const outputs =
+    typeof body === "object" && body !== null && "outputs" in body ? body.outputs : {};
+  // Read through core's Schema, as the engine's own events are: the fake writes what it was sent.
+  const event = decodeEvent(
+    verb === "cancel"
+      ? { _tag: "CancellationRequested", ...envelope, by: state.me.actor }
+      : gate?.[2] === "approve"
+        ? { _tag: "ApprovalGranted", ...envelope, step, attempt: 1, by: state.me.actor, outputs }
+        : { _tag: "ApprovalDenied", ...envelope, step, attempt: 1, by: state.me.actor },
+  );
+  state.events.set(runId, [...log, event]);
+  return { status: 200, body: { event } };
 };
 
 /** The platform's HTTP client, answered by a fake engine that holds `state`. */
@@ -96,7 +184,11 @@ export const fakeEngine = (state: EngineState) =>
     HttpClient.HttpClient,
     HttpClient.make((request, url) =>
       Effect.sync(() => {
-        const { status, body } = answer(state, url);
+        const sent =
+          request.body._tag === "Uint8Array"
+            ? (JSON.parse(new TextDecoder().decode(request.body.body)) as unknown)
+            : undefined;
+        const { status, body } = answer(state, url, request.method, sent);
         return HttpClientResponse.fromWeb(request, Response.json(body, { status }));
       }),
     ),

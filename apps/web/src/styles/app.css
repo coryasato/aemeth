@@ -982,3 +982,706 @@ a.btn-primary:hover {
 .qrow:focus-visible {
   outline-offset: -1px;
 }
+
+/*
+ * A run's page (M3 Part E; the board's "Run waiting for approval", "Run that needs attention",
+ * "Run in progress, over many items", "Run that succeeded, as its event log" and "by its
+ * resources"). The header stays in view; the two panes below scroll by themselves.
+ */
+.contents {
+  display: contents;
+}
+.strong {
+  font-weight: 500;
+}
+.spread {
+  justify-content: space-between;
+}
+.minw0 {
+  min-width: 0;
+}
+.gap2 {
+  gap: 2px;
+}
+.gap4 {
+  gap: 4px;
+}
+.gap12 {
+  gap: 12px;
+}
+.right {
+  text-align: right;
+}
+.wrap-anywhere {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ink-undoing {
+  color: var(--undoing-text);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.btn.tall {
+  min-height: 44px;
+}
+.btn.quiet {
+  min-height: 32px;
+  color: var(--text-muted);
+}
+.btn-danger,
+.btn-danger-outline {
+  color: var(--failed-text);
+  border-color: var(--failed-text);
+}
+.btn-danger-outline {
+  min-height: 32px;
+}
+.btn-danger:hover,
+.btn-danger-outline:hover {
+  color: var(--failed-text);
+  border-color: var(--text);
+}
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.linklike:hover {
+  color: var(--text);
+}
+.input.tiny {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.input.tiny.wide {
+  width: 20ch;
+}
+.input.area {
+  min-height: 76px;
+  padding: 8px 10px;
+  resize: vertical;
+  font-family: var(--prose);
+  font-size: 14px;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+.runpage {
+  min-height: 0;
+}
+.titlebar {
+  border-bottom: 0;
+  padding-bottom: 0;
+  min-height: 40px;
+}
+.version {
+  font-weight: 400;
+  font-size: 13px;
+}
+.props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+  padding: 8px 20px 4px;
+  font-size: 12px;
+}
+.props > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.props dt,
+.props dd {
+  margin: 0;
+  min-width: 0;
+}
+.headline {
+  padding: 0 20px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.headline .prose {
+  margin: 0;
+}
+
+/* The gate, across the page while it waits (design decision 28). */
+.gatebox {
+  margin: 12px 20px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--waiting-text);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gatebox .prose,
+.alertbox .prose,
+.dialog .prose {
+  margin: 0;
+}
+.gate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 32px;
+  align-items: start;
+}
+.gate.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A long list scrolls inside a box of fixed height; the buttons stay in the gate's header. */
+.checks {
+  display: flex;
+  flex-direction: column;
+  max-height: 150px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 10px;
+  cursor: pointer;
+  flex: none;
+}
+.check + .check {
+  border-top: 1px solid var(--border);
+}
+.check:hover {
+  background: var(--surface);
+}
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.check .hint {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* The banner of a run that needs attention: the second loud thing (principle 3). */
+.alertbox {
+  margin: 12px 20px 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 2px solid var(--attention-fill);
+  background: var(--failed-fill);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.alertbox.taken {
+  border-width: 1px;
+  background: var(--surface);
+}
+.alertbox .title {
+  font-size: 14px;
+}
+/* On the failed fill a control's words and edge are the text's color, which is held to 4.5:1. */
+.alertbox:not(.taken) .mini {
+  color: var(--text);
+  border-color: var(--text);
+}
+
+/* The two panes. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 388px;
+  min-height: 0;
+  flex: 1 1 auto;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.split.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.split > * {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.insp {
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+.insp-head {
+  padding: 12px 16px;
+}
+.insp-body {
+  padding: 12px 16px;
+  gap: 14px;
+}
+.insp .prose {
+  margin: 0;
+}
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 0;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--text);
+}
+/* A selected tab has a neutral underline (design decision 57). */
+.tab[aria-selected="true"] {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.group .hint {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+/* The timeline: a step's name, its bar on the time axis, and what it says (design decision 36). */
+.wf {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 24ch) minmax(120px, 1fr) minmax(0, 34ch);
+  align-items: center;
+  gap: 0 12px;
+  width: 100%;
+  padding: 0 16px;
+  min-height: 32px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  position: relative;
+}
+button.wf {
+  cursor: pointer;
+}
+button.wf:hover {
+  background: var(--surface);
+}
+button.wf:focus-visible {
+  outline-offset: -1px;
+}
+.wf > span:first-child {
+  display: inline-flex;
+}
+.wf .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wf .note {
+  text-align: right;
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wf.child {
+  min-height: 26px;
+  border-bottom: 0;
+}
+.wf.child .name,
+.wf.child .note {
+  font-size: 12px;
+}
+.wf.child .name {
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.wf.more {
+  border-bottom: 1px solid var(--border);
+}
+.wf.more .name {
+  grid-column: 2 / -1;
+}
+.wf.axis {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 26px;
+  background: var(--bg);
+  color: var(--text-muted);
+}
+.wf.axis > span {
+  font-size: 11px;
+}
+/* A selected row has the fill, and a neutral bar where its pane meets the inspector. */
+.wf.sel,
+.logitem.sel,
+.reshead-cell.sel {
+  background: var(--surface);
+}
+.wf.sel::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px 0 0 2px;
+  background: var(--text);
+}
+/* A decision being considered: what it would run is marked, what it would not is dimmed. */
+.wf.would {
+  background: var(--surface);
+}
+.wf.would .note {
+  color: var(--text);
+}
+.wf.wont > * {
+  opacity: 0.45;
+}
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  white-space: nowrap;
+  width: 100%;
+  min-width: 0;
+}
+.lane {
+  position: relative;
+  align-self: stretch;
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px);
+  background-size: 25% 100%;
+  border-right: 1px solid var(--border);
+}
+.lane > i {
+  position: absolute;
+  top: 50%;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 2px;
+  background: currentColor;
+  min-width: 3px;
+}
+.lane.meter > i {
+  min-width: 0;
+  border-radius: 0;
+}
+.lane.meter.wide {
+  height: 8px;
+  align-self: auto;
+  background: var(--border);
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.lane.meter.wide > i {
+  top: 0;
+  margin-top: 0;
+}
+.wf.child .lane > i {
+  height: 4px;
+  margin-top: -2px;
+}
+/* A wait is hatched. */
+.lane > i.wait {
+  background: repeating-linear-gradient(135deg, currentColor 0 3px, transparent 3px 6px);
+  opacity: 0.8;
+}
+.json {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow: auto;
+  max-height: 180px;
+}
+.events li + li {
+  border-top: 1px solid var(--border);
+}
+.evt {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 18ch) 10ch minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: center;
+  min-height: 26px;
+  font-size: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.evt:hover {
+  background: var(--bg);
+}
+
+/* The event log: a table with a fixed header, drawn only as far as it is in view. */
+.logpane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.logtools {
+  min-height: 40px;
+  padding: 4px 16px;
+  flex: none;
+}
+.logrow {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: stretch;
+  padding: 0 16px 0 8px;
+  min-height: 28px;
+}
+.logitem {
+  border-bottom: 1px solid var(--border);
+}
+.logcells {
+  display: grid;
+  grid-template-columns: 4ch 13ch 23ch 14ch minmax(0, 1fr);
+  gap: 0 14px;
+  align-items: center;
+  min-width: 0;
+  font-size: 12px;
+}
+.loghead {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+.logtoggle,
+.logpick {
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+.logtoggle {
+  color: var(--text-muted);
+}
+.logpick:hover,
+.logtoggle:hover {
+  background: var(--surface);
+}
+.logpick:focus-visible,
+.logtoggle:focus-visible {
+  outline-offset: -1px;
+}
+.logopen {
+  padding: 4px 16px 10px 42px;
+  background: var(--surface);
+}
+
+/* The resources: a column a resource, a row a step, a line from create to destroy. */
+.res {
+  display: grid;
+  align-items: stretch;
+  gap: 0 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+.res > span {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  min-width: 0;
+}
+.reshead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+.reshead-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.reshead-cell > span {
+  max-width: 100%;
+}
+.reshead-cell:hover {
+  background: var(--surface);
+}
+.res .cell {
+  position: relative;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cell.live::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  margin-left: -1px;
+  border-left: 2px solid var(--border-strong);
+}
+.cell.dash::before {
+  border-left-style: dashed;
+}
+.cell.start::before {
+  top: 50%;
+}
+.cell.end::before {
+  bottom: 50%;
+}
+.cell.open::before {
+  border-left-color: var(--failed-text);
+}
+.op {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.op.bad {
+  border-color: var(--failed-text);
+  color: var(--failed-text);
+}
+/* What a step ahead would do: planned, not done. */
+.op.planned {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+/* A decision's dialog (design decision 17). */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+}
+.dialog-viewport {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.dialog {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: var(--border-strong);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+.dialog-body {
+  gap: 10px;
+}
+.dialog-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+.picked {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow: one column, the inspector under the run, and the timeline without its axis. */
+@media (max-width: 900px) {
+  .split,
+  .gate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .insp {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .wf {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+  }
+  .wf .lane,
+  .wf.axis {
+    display: none;
+  }
+  .logcells {
+    grid-template-columns: 4ch 13ch minmax(0, 1fr);
+  }
+  .logcells > :nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* A page drawn without the app's frame, in the workbench: the height the frame would give it. */
+.unframed {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.state-line.stale {
+  padding-top: 6px;
+  padding-bottom: 0;
+}

@@ -6,6 +6,8 @@ import { Effect } from "effect";
 import { ApiRefused } from "#domain/refusal";
 import { refusal } from "#domain/wording";
 import { AppRoute } from "../routes";
+import { recipeWithBlocks } from "../testing/logs";
+import { runPages } from "../testing/runPages";
 import { attention, failed, failedLog, now, page, recipes, twelve } from "../testing/runs";
 import { RunListPageNoDeps } from "./RunListPage";
 
@@ -27,6 +29,7 @@ const none = {
   NeedsAttention: 0,
 };
 const needsYou = HtmlLocator.role("region", { name: "Needs you" });
+const drill = recipeWithBlocks("restore-drill");
 
 describe("RunListPage's view", () => {
   it.effect("says so when no run has started, and draws no card", () =>
@@ -155,6 +158,7 @@ describe("RunListPage's keys and searches", () => {
       const s = yield* loaded(selected);
       s.keydown(rows, " ")
         .loaded("events", failedLog)
+        .loaded("recipe", drill)
         .expect(HtmlLocator.role("button", { name: "Preview the selected run" }))
         .toHaveAttribute("aria-pressed", "true")
         .keydown(rows, "Enter")
@@ -179,6 +183,7 @@ describe("RunListPage's keys and searches", () => {
       const other = page.find((run) => run.runId !== failed.runId) ?? failed;
       s.keydown(rows, " ")
         .loaded("events", failedLog)
+        .loaded("recipe", drill)
         .expect(Locator.text(" failed: ChecksumMismatch."))
         .toExist()
         .props({
@@ -190,7 +195,43 @@ describe("RunListPage's keys and searches", () => {
         .toBeAbsent()
         .expect(Locator.text("Reading the run's log…"))
         .toExist()
-        .loaded("events", []);
+        .loaded("events", [])
+        .loaded("recipe", drill);
+    }),
+  );
+
+  it.effect("says what the selected run touched, and what it may have left behind", () =>
+    Effect.gen(function* () {
+      const run = runPages(now - 10 * 60_000).needsAttention;
+      const summary = run.summary;
+      assert.isNotNull(summary);
+      if (summary === null) {
+        return;
+      }
+      const s = yield* HtmlScene.make(RunListPageNoDeps, {
+        route: AppRoute.Runs({ search: { run: run.runId } }),
+        timeZone: "UTC",
+        theme: "System" as const,
+        initialPreview: true,
+      });
+      const preview = HtmlLocator.role("complementary", { name: "The selected run" });
+      s.loaded("attention", { runs: [summary], more: false, at: now })
+        .loaded("runs", [{ runs: [summary], next: null, at: now }])
+        .loaded("counts", { counts })
+        .loaded("recipes", { recipes })
+        .loaded("events", run.events)
+        .loaded("recipe", run.recipe)
+        .expect(Locator.inside(preview, Locator.text("What it touched")))
+        .toExist()
+        .expect(
+          Locator.inside(
+            preview,
+            Locator.text("+ create, ~ write, ○ read, − destroy failed · may still exist"),
+          ),
+        )
+        .toExist()
+        .expect(Locator.inside(preview, Locator.text("○ read · only read")))
+        .toExist();
     }),
   );
 });

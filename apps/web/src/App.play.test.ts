@@ -111,9 +111,9 @@ describe("App", () => {
           .expect(HtmlLocator.role("complementary", { name: "The selected run" }))
           .toExist();
         yield* play.press("Enter");
-        yield* play
-          .expect(Locator.text("The page of run 01kb2000000000000000run001 is built in M3 Part E."))
-          .toExist();
+        // The run's own page, which says the fake engine has no log for it.
+        yield* play.expect(Locator.text("01kb2000000000000000run001")).toExist();
+        yield* play.expect(Locator.text(refusal.RunNotFound.says)).toExist();
       }).pipe(Effect.scoped, Effect.provide(appAt("/", state)));
     },
   );
