@@ -1,5 +1,6 @@
 import { RecipeId } from "@aemeth/core";
-import type { RecipeResponse, RecipeSummary } from "@aemeth/core";
+import type { PublishedRecipeSummary, RecipeResponse, RecipeSummary } from "@aemeth/core";
+import { isPublished } from "@aemeth/core";
 import type { ReadRunsPage } from "#domain/lists";
 import { Icon } from "#components/icons";
 import { dayAndTime, RunMarks, tallyOf } from "#components/RunMarks";
@@ -46,11 +47,18 @@ const RecipeListPageEvents = UiSchema.TaggedEnum({
   RequestedTheme: { theme: Theme },
 });
 
-/** The recipes in the order the list draws them: those that can run, then those that cannot yet. */
-const ordered = (recipes: ReadonlyArray<RecipeSummary>): ReadonlyArray<RecipeSummary> => [
-  ...recipes.filter((recipe) => recipe.runnable),
-  ...recipes.filter((recipe) => !recipe.runnable),
-];
+/**
+ * The recipes in the order the list draws them: those that can run, then those that cannot yet.
+ * Only those with a published version: a recipe that is a draft and no more is listed from M4
+ * Part F, and the engine lists none before Part C.
+ */
+const ordered = (recipes: ReadonlyArray<RecipeSummary>): ReadonlyArray<PublishedRecipeSummary> => {
+  const published = recipes.filter(isPublished);
+  return [
+    ...published.filter((recipe) => recipe.runnable),
+    ...published.filter((recipe) => !recipe.runnable),
+  ];
+};
 
 const orderOf = (
   list: AsyncResult.AsyncResult<{ readonly recipes: ReadonlyArray<RecipeSummary> }, unknown>,
@@ -157,7 +165,7 @@ const RecipeListPageNoDeps = Html.component({
     const ready = recipes.filter((recipe) => recipe.runnable);
     const notYet = recipes.filter((recipe) => !recipe.runnable);
 
-    const row = (recipe: RecipeSummary) => {
+    const row = (recipe: PublishedRecipeSummary) => {
       const href = AppRoute.Recipe.href({ params: { recipeId: recipe.id } });
       const at = answer?.at ?? 0;
       return h.div
@@ -233,7 +241,7 @@ const RecipeListPageNoDeps = Html.component({
         );
     };
 
-    const group = (label: string, members: ReadonlyArray<RecipeSummary>) =>
+    const group = (label: string, members: ReadonlyArray<PublishedRecipeSummary>) =>
       members.length === 0
         ? null
         : h.section
@@ -346,7 +354,7 @@ const RecipeListPageNoDeps = Html.component({
 const RecipePreview = <M>(
   h: Html.H<M>,
   options: {
-    readonly recipe: RecipeSummary;
+    readonly recipe: PublishedRecipeSummary;
     readonly file: AsyncResult.AsyncResult<RecipeResponse, ApiRefused>;
     readonly runs: AsyncResult.AsyncResult<ReadRunsPage, ApiRefused>;
     readonly zone: string;

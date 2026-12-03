@@ -1,5 +1,7 @@
 import { Schema } from "effect";
+import { Version } from "../ids";
 import { EventRejected } from "../run/RunState";
+import { builderRefusals } from "./builder";
 
 /**
  * Every way the API says no, as the body of its answer. `error` says which; the rest says why.
@@ -21,6 +23,15 @@ export const Refusal = Schema.Union([
     /** The validator's failure or the input problems, as JSON text. */
     detail: Schema.String,
   }),
+  /**
+   * The start named a version that is no longer the latest, which is this one (M4 decision 6):
+   * the person was shown a recipe that has since been published again.
+   */
+  Schema.Struct({
+    error: Schema.Literal("RunRefused"),
+    reason: Schema.Literal("VersionChanged"),
+    latest: Version,
+  }),
   /** The run is not in a state that takes this: a gate that is not open, a run that is over. */
   Schema.Struct({ error: Schema.Literal("EventRejected"), rejected: EventRejected }),
   Schema.Struct({
@@ -39,5 +50,6 @@ export const Refusal = Schema.Union([
     error: Schema.Literal("AcknowledgmentRefused"),
     reason: Schema.Literal("NotNeedsAttention"),
   }),
+  ...builderRefusals,
 ]);
 export type Refusal = typeof Refusal.Type;

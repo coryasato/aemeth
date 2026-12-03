@@ -74,8 +74,10 @@ export const engineWithAllRecipes = (at: number): EngineState => {
     }
     const { recipe } = recipeResponse(file.id);
     return {
+      _tag: "Published" as const,
       id: recipe.id,
       version: recipe.version,
+      fileConflict: false,
       title: recipe.title,
       description: recipe.description,
       inputs: recipe.inputs,

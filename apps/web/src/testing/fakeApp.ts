@@ -49,6 +49,10 @@ const moved = (run: RunFixture, startedAt: number, runId = run.runId): RunFixtur
 
 /** Each recipe's figures as the index would give them from `runs`, newest first. */
 const figured = (recipe: RecipeSummary, runs: ReadonlyArray<RunSummary>): RecipeSummary => {
+  // A recipe with no published version has no runs to count.
+  if (recipe._tag === "DraftOnly") {
+    return recipe;
+  }
   const its = runs.filter((run) => run.recipe.id === recipe.id);
   const succeeded = its.find((run) => run.state === "Succeeded");
   return {

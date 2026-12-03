@@ -1,5 +1,12 @@
 import { InputProblems, RecipeId, RunId, Values } from "@aemeth/core";
-import type { DataType, RecipeResponse, RecipeSummary, Value } from "@aemeth/core";
+import type {
+  DataType,
+  PublishedRecipeSummary,
+  RecipeResponse,
+  RecipeSummary,
+  Value,
+} from "@aemeth/core";
+import { isPublished } from "@aemeth/core";
 import { Icon } from "#components/icons";
 import { OwnMark, OwnMarkLine, OwnNotKnown } from "#components/OwnMark";
 import { fieldOf, hintOf, parseInput } from "#domain/inputs";
@@ -89,18 +96,23 @@ const ChooserMessage = UiSchema.TaggedEnum({
   PressedEscape: {},
 });
 
-/** The recipes as the chooser lists them: those that can run first, in the list's own order. */
+/**
+ * The recipes as the chooser lists them: those that can run first, in the list's own order. Only
+ * those with a published version: a draft cannot be started.
+ */
 const chooserRows = (
   recipes: ReadonlyArray<RecipeSummary>,
   search: string,
-): ReadonlyArray<RecipeSummary> => {
+): ReadonlyArray<PublishedRecipeSummary> => {
   const words = search.trim().toLowerCase();
-  const matching = recipes.filter(
-    (recipe) =>
-      words === "" ||
-      recipe.id.toLowerCase().includes(words) ||
-      recipe.title.toLowerCase().includes(words),
-  );
+  const matching = recipes
+    .filter(isPublished)
+    .filter(
+      (recipe) =>
+        words === "" ||
+        recipe.id.toLowerCase().includes(words) ||
+        recipe.title.toLowerCase().includes(words),
+    );
   return [
     ...matching.filter((recipe) => recipe.runnable),
     ...matching.filter((recipe) => !recipe.runnable),
@@ -142,7 +154,7 @@ const StartChooserNoDeps = Html.component({
     const at = Math.min(model.highlight, Math.max(rows.length - 1, 0));
     const ready = rows.filter((recipe) => recipe.runnable);
     const notYet = rows.filter((recipe) => !recipe.runnable);
-    const row = (recipe: RecipeSummary) => {
+    const row = (recipe: PublishedRecipeSummary) => {
       const inputs = Object.keys(recipe.inputs).length;
       const index = rows.indexOf(recipe);
       return h.a
@@ -406,7 +418,7 @@ const StartFormNoDeps = Html.component({
     const read = h.queries.recipe;
     const answer = Option.getOrUndefined(AsyncResult.value(read));
     const list = Option.getOrUndefined(AsyncResult.value(h.queries.recipes));
-    const summary = list?.recipes.find((recipe) => recipe.id === recipeId);
+    const summary = list?.recipes.filter(isPublished).find((recipe) => recipe.id === recipeId);
     const chooser = AppRoute.print(withStart(route, ""));
     const sending = model.stage._tag === "Sending";
     const refusal = model.stage._tag === "Refused" ? model.stage.refusal : undefined;

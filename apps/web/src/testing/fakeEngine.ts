@@ -217,6 +217,13 @@ const start = (state: EngineState, body: unknown): Answer => {
       body: { error: "RunRefused", reason: "RecipeNotFound", detail: JSON.stringify(id) },
     };
   }
+  // As the engine: a start that names a version runs only if it is the one that would start.
+  if ("version" in sent && sent.version !== undefined && sent.version !== file.recipe.version) {
+    return {
+      status: 409,
+      body: { error: "RunRefused", reason: "VersionChanged", latest: file.recipe.version },
+    };
+  }
   const problems = inputProblems(file.recipe, inputs);
   if (problems.length > 0) {
     return {

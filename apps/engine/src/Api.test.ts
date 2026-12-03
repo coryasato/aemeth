@@ -227,6 +227,19 @@ describe("the API", () => {
           "RunRefused",
           "InputsInvalid",
         ]);
+        // M4 decision 6: a version that is not the one the engine would start is refused, with
+        // the one it would; the right one and a recipe that is not there go on to the engine.
+        const start = (body: { readonly recipe: string; readonly version: number }) =>
+          call("POST", "/api/runs", { as: ada, body });
+        const stale = yield* start({ recipe: "gated", version: gated.version + 1 });
+        expect([stale.status, stale.body]).toEqual([
+          409,
+          { error: "RunRefused", reason: "VersionChanged", latest: gated.version },
+        ]);
+        const current = yield* start({ recipe: "gated", version: gated.version });
+        expect([current.status, current.body.reason]).toEqual([422, "InputsInvalid"]);
+        const missing = yield* start({ recipe: "nope", version: 1 });
+        expect([missing.status, missing.body.reason]).toEqual([404, "RecipeNotFound"]);
         const bodies = ["{", "[]", '{"recipe": 1}', '{"recipe": "gated", "extra": true}'];
         for (const text of bodies) {
           const answer = yield* call("POST", "/api/runs", { as: ada, text });
@@ -599,16 +612,22 @@ describe("the API's routes for the screens", () => {
           (yield* call("GET", "/api/recipes", { as: ada })).body,
         );
         expect(
-          listed.recipes.map((each) => [
-            each.id,
-            each.runnable,
-            each.runs,
-            each.lastRun?.runId ?? null,
-            each.lastSucceededAt,
-          ]),
+          // Every recipe is a file, so each is listed as published, with no draft (M4 Part B).
+          listed.recipes.map((each) =>
+            each._tag === "Published"
+              ? [
+                  each.id,
+                  each.fileConflict,
+                  each.runnable,
+                  each.runs,
+                  each.lastRun?.runId ?? null,
+                  each.lastSucceededAt,
+                ]
+              : [each.id, each._tag],
+          ),
         ).toEqual([
-          ["flagged", true, 1, done, expect.any(Number)],
-          ["unbuilt", false, 0, null, null],
+          ["flagged", false, true, 1, done, expect.any(Number)],
+          ["unbuilt", false, false, 0, null, null],
         ]);
 
         const one = yield* call("GET", "/api/recipes/flagged", { as: ada });

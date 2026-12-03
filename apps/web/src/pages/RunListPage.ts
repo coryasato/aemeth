@@ -1,4 +1,4 @@
-import { IndexedState, ListRunsQuery, RecipeId, RunId } from "@aemeth/core";
+import { IndexedState, isPublished, ListRunsQuery, RecipeId, RunId } from "@aemeth/core";
 import type { RunSummary } from "@aemeth/core";
 import { Icon } from "#components/icons";
 import { ThemeButton } from "#components/ThemeButton";
@@ -260,7 +260,10 @@ export const RunListPageNoDeps = Html.component({
     const shownCounts = search.id === undefined ? counts : null;
     const pickerItems = [
       { value: anyRecipe, label: "Any recipe" },
-      ...recipes.map((recipe) => ({ value: recipe.id, label: recipe.title })),
+      // A recipe that is only a draft has no runs to filter by.
+      ...recipes.flatMap((recipe) =>
+        isPublished(recipe) ? [{ value: recipe.id, label: recipe.title }] : [],
+      ),
     ];
 
     const filterTab = (state: IndexedState | undefined) =>

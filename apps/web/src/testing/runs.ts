@@ -1,4 +1,4 @@
-import { RecipeSummary, RunEvent, RunSummary } from "@aemeth/core";
+import { PublishedRecipeSummary, RunEvent, RunSummary } from "@aemeth/core";
 import { Schema } from "effect";
 
 // Runs and recipes for tests and the workbench's cases, each read through core's Schema as the
@@ -16,12 +16,14 @@ export const bot = "service:9f2c41d7";
 /** A value that does not fit its Schema is a mistake in the test, which this throws for. */
 export const summary = Schema.decodeUnknownSync(RunSummary);
 const events = Schema.decodeUnknownSync(Schema.Array(RunEvent));
-const recipeSummary = Schema.decodeUnknownSync(RecipeSummary);
+const recipeSummary = Schema.decodeUnknownSync(PublishedRecipeSummary);
 
 const recipe = (id: string, title: string, version: number, runs: number) =>
   recipeSummary({
+    _tag: "Published",
     id,
     version,
+    fileConflict: false,
     title,
     description: `${title}.`,
     inputs: {},
@@ -31,7 +33,7 @@ const recipe = (id: string, title: string, version: number, runs: number) =>
     lastSucceededAt: null,
   });
 
-export const recipes: ReadonlyArray<RecipeSummary> = [
+export const recipes: ReadonlyArray<PublishedRecipeSummary> = [
   recipe("aemeth-restore-drill", "Restore drill of Aemeth's index", 1, 861),
   recipe("environment-cleanup", "Environment cleanup", 1, 11),
   recipe("restore-drill", "Restore drill", 3, 412),

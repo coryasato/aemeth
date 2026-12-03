@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { RecipeId, RunId } from "../ids";
+import { RecipeId, RunId, Version } from "../ids";
 import { Actor, EpochMillis, RecipeRef, RunEvent, Seq } from "../run/RunEvent";
 import { ResourceValue } from "../Value";
 import { RunState } from "../run/RunState";
@@ -170,9 +170,14 @@ export const AcknowledgedResponse = Schema.Struct({ acknowledged: Acknowledgment
 /** Named values, as a start's inputs and an approval's outputs are sent. */
 export const Values = Schema.Record(Schema.String, Schema.Json);
 
-/** `POST /api/runs`. The engine checks the inputs against the recipe, and says what is wrong. */
+/**
+ * `POST /api/runs`. The engine checks the inputs against the recipe, and says what is wrong.
+ * `version` is the one the person was shown: the run starts only if it is still the latest
+ * (M4 decision 6). Left out, by a script, the latest is started.
+ */
 export const StartRequest = Schema.Struct({
   recipe: Schema.String,
+  version: Schema.optional(Version),
   inputs: Schema.optional(Values),
 });
 export const StartedResponse = Schema.Struct({ runId: RunId });

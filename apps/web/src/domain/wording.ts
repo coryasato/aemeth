@@ -122,6 +122,32 @@ export const refusal = {
     says: "Only a run that needs attention can be acknowledged.",
     next: "Reload the page to see the run as it is now.",
   },
+  RecipeNotFound: { says: "There is no recipe with that id.", next: "Go back to the recipes." },
+  VersionNotFound: {
+    says: "The recipe has no such version.",
+    next: "Go back to the recipe to see its versions.",
+  },
+  RecipeExists: { says: "A recipe already has that id.", next: "Choose another id." },
+  NoDraft: {
+    says: "The recipe has no draft: it was published or discarded.",
+    next: "Go back to the recipe to see it as it is now.",
+  },
+  DraftExists: {
+    says: "The recipe already has a draft.",
+    next: "Open the draft to go on with it.",
+  },
+  DraftChanged: {
+    says: "Someone saved this draft since you opened it.",
+    next: "Nothing of yours was saved over theirs. Load their draft, or keep yours.",
+  },
+  VersionChanged: {
+    says: "A newer version of the recipe was published since this draft was made.",
+    next: "Nothing was published. Discard the draft and start from the latest version.",
+  },
+  PublishRefused: {
+    says: "The engine's own checks refused the draft, so nothing was published.",
+    next: "See what the checks say of the draft now.",
+  },
   Unreachable: {
     says: "The engine did not answer.",
     next: "Nothing was recorded unless the log shows it. Try again.",
@@ -146,6 +172,7 @@ export const runRefused = {
   RecipeNotFound: "The engine has no recipe by that name.",
   RecipeInvalid: "The recipe does not pass its checks, so it cannot run.",
   InputsInvalid: "The inputs do not fit what the recipe asks for.",
+  VersionChanged: "The recipe was published again since you were shown it.",
 } as const satisfies Record<ReasonOf<"RunRefused">, string>;
 
 /** Why an acknowledgment was not taken. */
@@ -165,7 +192,13 @@ export const wordsOf = (refused: ApiRefusal): Words => {
         next: "Reload the page to see the gate as it is now.",
       };
     case "RunRefused":
-      return { says: `${base.says} ${runRefused[refused.reason]}`, next: base.next };
+      return {
+        says: `${base.says} ${runRefused[refused.reason]}`,
+        next:
+          refused.reason === "VersionChanged"
+            ? `Reload to see version ${refused.latest}, the one a run now starts on.`
+            : base.next,
+      };
     case "AcknowledgmentRefused":
       return { says: acknowledgmentRefused[refused.reason], next: base.next };
     default:

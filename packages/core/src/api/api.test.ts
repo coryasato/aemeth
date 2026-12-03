@@ -5,23 +5,35 @@ import {
   AcknowledgeRequest,
   ApproveRequest,
   AttentionResponse,
+  BlockCatalog,
   CountsQuery,
   CountsResponse,
+  CreateRequest,
+  DiscardDraftQuery,
+  Draft,
+  DraftSaved,
   EventResponse,
   EventsQuery,
   EventsResponse,
   IndexedState,
+  isPublished,
   ListRunsQuery,
   maxPageSize,
   Me,
+  Published,
+  PublishedRecipeSummary,
+  PublishRequest,
   RecipeResponse,
   RecipesResponse,
   RecipeWithBlocks,
   Refusal,
   RunResponse,
   RunsPage,
+  SaveDraftRequest,
   StartedResponse,
   StartRequest,
+  ValidationStage,
+  VersionsResponse,
 } from "./index";
 
 // One fixed document per Schema of the API, decoded with unknown fields rejected and sent back
@@ -122,8 +134,10 @@ const document = {
   invariants: [],
 };
 const summary = {
+  _tag: "Published",
   id: "restore-drill",
   version: 3,
+  fileConflict: false,
   title: "Restore drill",
   description: "Restores the latest export and compares it.",
   inputs: { production: { type: { _tag: "Resource", kind: "cloudflare.d1" } } },
@@ -133,6 +147,22 @@ const summary = {
   lastSucceededAt: at - 90_000,
 };
 const neverRun = { ...summary, runnable: false, runs: 0, lastRun: null, lastSucceededAt: null };
+const draftSaved = { revision: 7, savedBy: ada, savedAt: at + 500 };
+const withDraft = {
+  ...summary,
+  _tag: "PublishedWithDraft",
+  fileConflict: true,
+  draft: { ...draftSaved, basedOn: 3 },
+};
+const draftOnly = {
+  _tag: "DraftOnly",
+  id: "rotate-keys",
+  title: "Rotate keys",
+  description: "Rotate keys",
+  inputs: {},
+  draft: draftSaved,
+};
+const draft = { recipe: document, ...draftSaved, basedOn: 3 };
 
 const counts = {
   Running: 2,
@@ -193,8 +223,10 @@ const cases: ReadonlyArray<{
   {
     name: "StartRequest",
     schema: StartRequest,
-    documents: [{ recipe: "restore-drill", inputs: { production: { kind: "d1", id: "6b" } } }],
-    optional: ["inputs"],
+    documents: [
+      { recipe: "restore-drill", version: 3, inputs: { production: { kind: "d1", id: "6b" } } },
+    ],
+    optional: ["version", "inputs"],
   },
   { name: "StartedResponse", schema: StartedResponse, documents: [{ runId: "01KB7RUN" }] },
   {
@@ -214,8 +246,40 @@ const cases: ReadonlyArray<{
   {
     name: "RecipesResponse",
     schema: RecipesResponse,
-    documents: [{ recipes: [summary, neverRun] }],
+    documents: [{ recipes: [summary, neverRun, withDraft, draftOnly] }],
   },
+  {
+    name: "BlockCatalog",
+    schema: BlockCatalog,
+    documents: [{ blocks: [{ spec: block, implemented: true }] }],
+  },
+  {
+    name: "VersionsResponse",
+    schema: VersionsResponse,
+    documents: [
+      {
+        versions: [
+          { version: 3, publishedBy: ada, publishedAt: at },
+          { version: 2, publishedBy: "service:8f2c.access", publishedAt: at - 9000 },
+        ],
+      },
+    ],
+  },
+  { name: "Draft", schema: Draft, documents: [draft, { ...draft, basedOn: null }] },
+  {
+    name: "CreateRequest",
+    schema: CreateRequest,
+    documents: [{ id: "rotate-keys", title: "Rotate keys" }],
+  },
+  {
+    name: "SaveDraftRequest",
+    schema: SaveDraftRequest,
+    documents: [{ recipe: document, revision: 7 }],
+  },
+  { name: "DraftSaved", schema: DraftSaved, documents: [{ revision: 8, savedAt: at }] },
+  { name: "DiscardDraftQuery", schema: DiscardDraftQuery, documents: [{ revision: 7 }] },
+  { name: "PublishRequest", schema: PublishRequest, documents: [{ revision: 7 }] },
+  { name: "Published", schema: Published, documents: [{ version: 4 }] },
   {
     name: "RecipeWithBlocks",
     schema: RecipeWithBlocks,
@@ -365,7 +429,7 @@ describe("the API's Schemas", () => {
   });
 
   it("holds a recipe in the list to its fields", () => {
-    for (const fixed of [summary, neverRun]) {
+    for (const fixed of [summary, neverRun, withDraft, draftOnly]) {
       for (const field of Object.keys(fixed)) {
         expect([field, accepts(RecipesResponse, { recipes: [without(fixed, field)] })]).toEqual([
           field,
@@ -381,6 +445,96 @@ describe("the API's Schemas", () => {
     expect(accepts(RecipesResponse, listed({ runs: 1e9 + 1 }))).toBe(false);
     expect(accepts(RecipesResponse, listed({ lastSucceededAt: -1 }))).toBe(false);
     expect(accepts(RecipesResponse, listed({ title: " " }))).toBe(false);
+    expect(accepts(RecipesResponse, listed({ fileConflict: "no" }))).toBe(false);
+  });
+
+  // M4 decision 20: a recipe with neither a version nor a draft cannot be written, and only one
+  // with a version has a version's number, can be started and has runs.
+  it("holds a recipe in the list to one of three cases", () => {
+    const one = (recipe: Document) => accepts(RecipesResponse, { recipes: [recipe] });
+    expect(one({ ...summary, _tag: "Unpublished" })).toBe(false);
+    expect(one({ ...summary, draft: withDraft.draft })).toBe(false);
+    expect(one({ ...withDraft, _tag: "Published" })).toBe(false);
+    const ofAVersion = { version: 3, fileConflict: false, runnable: true, runs: 12, lastRun: null };
+    for (const [field, value] of Object.entries(ofAVersion)) {
+      expect([field, one({ ...draftOnly, [field]: value })]).toEqual([field, false]);
+    }
+    // A draft of a recipe never published is based on no version, and does not name one.
+    expect(one({ ...draftOnly, draft: withDraft.draft })).toBe(false);
+    expect(one({ ...withDraft, draft: { ...withDraft.draft, basedOn: null } })).toBe(true);
+    expect(one({ ...withDraft, draft: draftSaved })).toBe(false);
+    for (const field of Object.keys(draftSaved)) {
+      expect([field, one({ ...draftOnly, draft: without(draftSaved, field) })]).toEqual([
+        field,
+        false,
+      ]);
+      expect([field, one({ ...withDraft, draft: without(withDraft.draft, field) })]).toEqual([
+        field,
+        false,
+      ]);
+    }
+    expect(one({ ...withDraft, draft: { ...withDraft.draft, extra: 1 } })).toBe(false);
+  });
+
+  it("tells a recipe that has a published version from one that is only a draft", () => {
+    const { recipes } = Schema.decodeUnknownSync(RecipesResponse)({
+      recipes: [summary, withDraft, draftOnly],
+    });
+    expect(recipes.map((recipe) => [recipe._tag, isPublished(recipe)])).toEqual([
+      ["Published", true],
+      ["PublishedWithDraft", true],
+      ["DraftOnly", false],
+    ]);
+    expect(
+      [summary, withDraft, draftOnly].map((each) => accepts(PublishedRecipeSummary, each)),
+    ).toEqual([true, true, false]);
+    roundTrips(PublishedRecipeSummary, withDraft);
+  });
+
+  it("holds a revision, a version and a new recipe's id and title to what they are", () => {
+    const saving = (revision: Schema.Json) => accepts(PublishRequest, { revision });
+    expect([0, 1e9, -1, 0.5, 1e9 + 1, "7"].map(saving)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(accepts(DiscardDraftQuery, { revision: -1 })).toBe(false);
+    expect(accepts(SaveDraftRequest, { recipe: document, revision: -1 })).toBe(false);
+    expect(accepts(SaveDraftRequest, { recipe: { ...document, extra: 1 }, revision: 7 })).toBe(
+      false,
+    );
+    expect(accepts(DraftSaved, { revision: 8, savedAt: -1 })).toBe(false);
+    expect(accepts(Published, { version: 0 })).toBe(false);
+    expect(accepts(StartRequest, { recipe: "restore-drill", version: 0 })).toBe(false);
+    expect(accepts(Draft, { ...draft, basedOn: 0 })).toBe(false);
+    expect(accepts(Draft, { ...draft, savedBy: " " })).toBe(false);
+    expect(accepts(CreateRequest, { id: "Rotate Keys", title: "Rotate keys" })).toBe(false);
+    expect(accepts(CreateRequest, { id: "rotate-keys", title: " " })).toBe(false);
+    expect(accepts(VersionsResponse, { versions: [{ version: 3, publishedBy: ada }] })).toBe(false);
+    expect(
+      accepts(VersionsResponse, {
+        versions: [{ version: 3, publishedBy: ada, publishedAt: at, extra: 1 }],
+      }),
+    ).toBe(false);
+    expect(accepts(BlockCatalog, { blocks: [{ spec: block }] })).toBe(false);
+    expect(accepts(BlockCatalog, { blocks: [{ spec: block, implemented: true, extra: 1 }] })).toBe(
+      false,
+    );
+  });
+
+  it("names the validator's stages in the order they run", () => {
+    expect(ValidationStage.literals).toEqual([
+      "Decode",
+      "Size",
+      "Structure",
+      "Cycle",
+      "Wiring",
+      "TooManyPaths",
+      "Invariants",
+    ]);
   });
 
   it("who is asking is a person or a service token", () => {
@@ -426,6 +580,7 @@ const refusals: ReadonlyArray<Document> = [
   { error: "RunRefused", reason: "RecipeNotFound", detail: '"nope"' },
   { error: "RunRefused", reason: "RecipeInvalid", detail: "{}" },
   { error: "RunRefused", reason: "InputsInvalid", detail: "[]" },
+  { error: "RunRefused", reason: "VersionChanged", latest: 4 },
   { error: "EventRejected", rejected },
   { error: "ApprovalRefused", reason: "NotAGate", step: "export" },
   { error: "ApprovalRefused", reason: "OutputsDoNotFit", step: "ok" },
@@ -433,9 +588,37 @@ const refusals: ReadonlyArray<Document> = [
   { error: "ApprovalRefused", reason: "NotAmongShown", step: "ok" },
   { error: "AcknowledgmentRefused", reason: "NotNeedsAttention" },
   { error: "IndexUnavailable" },
+  { error: "RecipeNotFound", id: "nope" },
+  { error: "VersionNotFound", id: "restore-drill", version: 9 },
+  { error: "RecipeExists", id: "restore-drill" },
+  { error: "NoDraft", id: "restore-drill" },
+  { error: "DraftExists", id: "restore-drill" },
+  { error: "DraftChanged", revision: 8, savedBy: ada },
+  { error: "VersionChanged", latest: 4 },
+  { error: "PublishRefused", stage: "Invariants", detail: "{}" },
 ];
 
 describe("Refusal", () => {
+  // M4 decision 6: a start refused for its version says the latest, and nothing else does.
+  it("says the latest version only of a start refused for its version", () => {
+    expect(accepts(Refusal, { error: "RunRefused", reason: "VersionChanged", detail: "4" })).toBe(
+      false,
+    );
+    expect(accepts(Refusal, { error: "RunRefused", reason: "RecipeInvalid", latest: 4 })).toBe(
+      false,
+    );
+    expect(accepts(Refusal, { error: "RunRefused", reason: "VersionChanged", latest: 0 })).toBe(
+      false,
+    );
+    expect(accepts(Refusal, { error: "VersionChanged", latest: 0 })).toBe(false);
+    expect(accepts(Refusal, { error: "DraftChanged", revision: -1, savedBy: ada })).toBe(false);
+    expect(accepts(Refusal, { error: "DraftChanged", revision: 8, savedBy: " " })).toBe(false);
+    expect(accepts(Refusal, { error: "RecipeExists", id: "Not An Id" })).toBe(false);
+    expect(accepts(Refusal, { error: "VersionNotFound", id: "restore-drill", version: 0 })).toBe(
+      false,
+    );
+  });
+
   it.each(refusals)("decodes $error $reason and gives back every field", (refusal) => {
     roundTrips(Refusal, refusal);
   });
@@ -458,6 +641,7 @@ describe("Refusal", () => {
     expect(accepts(Refusal, { error: "RunRefused", reason: "Tired", detail: "" })).toBe(false);
     expect(accepts(Refusal, { error: "ApprovalRefused", reason: "Tired", step: "ok" })).toBe(false);
     expect(accepts(Refusal, { error: "AcknowledgmentRefused", reason: "Tired" })).toBe(false);
+    expect(accepts(Refusal, { error: "PublishRefused", stage: "Tired", detail: "{}" })).toBe(false);
     expect(accepts(Refusal, { error: "EventRejected", rejected: { ...rejected, seq: -1 } })).toBe(
       false,
     );

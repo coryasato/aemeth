@@ -270,8 +270,11 @@ const listRecipes: Route = Effect.gen(function* () {
         const known = figures.find((each) => each.recipe === recipe.id);
         const lastRun = known === undefined ? null : (yield* summaries([known.lastRun]))[0];
         return {
+          _tag: "Published" as const,
           id: recipe.id,
           version: recipe.version,
+          // Every recipe is a file until the engine holds versions (M4 Part C).
+          fileConflict: false,
           title: recipe.title,
           description: recipe.description,
           inputs: recipe.inputs,
@@ -411,6 +414,18 @@ const route = (method: string, segments: ReadonlyArray<string>, by: string): Rou
       const body = yield* bodyOf(StartRequest);
       if (body === undefined) {
         return badRequest;
+      }
+      // M4 decision 6: a start that names a version runs only if that is the version the engine
+      // would start. A recipe that is not there, or is no recipe, is the engine's to refuse.
+      if (body.version !== undefined) {
+        const held = decodeRecipe(yield* (yield* Recipes).find(body.recipe));
+        if (Result.isSuccess(held) && held.success.version !== body.version) {
+          return refuse(409, {
+            error: "RunRefused",
+            reason: "VersionChanged",
+            latest: held.success.version,
+          });
+        }
       }
       const engine = yield* Engine;
       const runId = yield* engine.start(body.recipe, body.inputs ?? {}, by);
