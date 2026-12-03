@@ -8,7 +8,7 @@ The design session before M3 designed the run view and the builder on Effect UI 
 
 ### Where the UI runs and what it knows
 
-- **The engine's Worker serves the UI** as static assets behind its own code, which checks the Access token first. One origin, one Access application, no CORS. The API moves under `/api` (3). A request with no identity gets a plain page from the Worker and no application.
+- **The engine's Worker serves the UI** as static assets behind its own code, which checks the Access token first. One origin, one Access application, no CORS. The API moves under `/api` (3). A request with no identity gets a plain page from the Worker and no application. *Changed by the owner in M3 Part C: Cloudflare gives a Worker with static assets no `ctx.access`, so the Worker bundles the UI and serves its files from its own code ([decision 0014](0014-run-ui-and-what-the-engine-gives-it.md)).*
 - **The UI computes; it does not restate.** A run's state and timeline come from core's `replay` over the run's events, and what happens next from `validate` and `decide` over the recipe the run started with. The engine sends facts, not a view of them (7, 8).
 - **The API's Schemas live in `packages/core`,** shared by the engine, the UI and the tests (9).
 - **Live updates are polling through `Query`:** a run that is not final every 2 seconds, the lists every 5, paused while the tab is hidden. A Command's own change shows at once through `invalidates`. No WebSockets and no server-sent events (6).
@@ -50,7 +50,7 @@ The design session before M3 designed the run view and the builder on Effect UI 
 
 ## What M3 and M4 take up
 
-What the engine must add for the screens is a table in [the spec](../milestones/design.md#what-m3-adds-to-the-engine). What is decided and not yet drawn, and what is still a proposal on the board, is listed in [the plan](../plan.md#m3-run-ui) under M3 and M4. The two code sketches, [../design/run-view.md](../design/run-view.md) and [../design/builder.md](../design/builder.md), compiled on 2026-11-28 against Effect UI `ce02e79` and were not rewritten for the decisions made after; each says at its top which decisions change it.
+What the engine must add for the screens is a table in [the spec](../milestones/design.md#what-m3-adds-to-the-engine). What is decided and not yet drawn, and what is still a proposal on the board, is listed under M3's [acceptance criteria](../milestones/m3.md#acceptance-criteria), moved there when M3 closed, and under [M4 in the plan](../plan.md#m4-builder-list-view). The two code sketches, [../design/run-view.md](../design/run-view.md) and [../design/builder.md](../design/builder.md), compiled on 2026-11-28 against Effect UI `ce02e79` and were not rewritten for the decisions made after; each says at its top which decisions change it.
 
 ## Why
 
