@@ -148,6 +148,10 @@ export const refusal = {
     says: "The engine's own checks refused the draft, so nothing was published.",
     next: "See what the checks say of the draft now.",
   },
+  DraftNotWritable: {
+    says: "This draft could not be written as a recipe document, so it was not sent.",
+    next: "This is a fault in the editor, not in the draft. Undo the last change, or reload the page.",
+  },
   Unreachable: {
     says: "The engine did not answer.",
     next: "Nothing was recorded unless the log shows it. Try again.",

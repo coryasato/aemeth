@@ -11,7 +11,12 @@ const UpdatedAtMessage = UiSchema.TaggedEnum({ Ticked: { now: Schema.Finite } })
  */
 export const UpdatedAt = Html.component({
   name: "UpdatedAt",
-  props: Schema.Struct({ at: Schema.Finite, timeZone: Schema.String }),
+  props: Schema.Struct({
+    at: Schema.Finite,
+    timeZone: Schema.String,
+    /** What happened then, if not a read: "Saved". */
+    label: Schema.optional(Schema.String),
+  }),
   /** The clock's last reading: what the age is measured to. */
   model: Schema.Struct({ now: Schema.Finite }),
   message: UpdatedAtMessage,
@@ -33,6 +38,6 @@ export const UpdatedAt = Html.component({
       .class("muted small")
       .attr("title", clockSeconds(h.props.at, h.props.timeZone))
       .children(
-        `Last updated ${ago(h.props.at, Math.max(model.now, h.props.at), h.props.timeZone)}`,
+        `${h.props.label ?? "Last updated"} ${ago(h.props.at, Math.max(model.now, h.props.at), h.props.timeZone)}`,
       ),
 });

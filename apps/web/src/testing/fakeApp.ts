@@ -2,7 +2,7 @@ import type { RecipeSummary, RunSummary } from "@aemeth/core";
 import { fakeEngine } from "./fakeEngine";
 import type { EngineState } from "./fakeEngine";
 import { runIdOf } from "./logs";
-import { engineWithAllRecipes } from "./recipePages";
+import { engineWithDrafts } from "./editorPages";
 import { ownOf, runPages } from "./runPages";
 import type { RunFixture } from "./runPages";
 
@@ -99,7 +99,8 @@ export const fakeAppState = (at: number): EngineState => {
   const listed = all
     .flatMap((run) => (run.summary === null ? [] : [run.summary]))
     .toSorted((a, b) => b.startedAt - a.startedAt);
-  const state = engineWithAllRecipes(at);
+  // With the editor's drafts (M4 Part D): open one at `/recipes/<id>/edit`.
+  const state = engineWithDrafts(at);
   return {
     ...state,
     // Production's engine: the drill of staging's index carries "Aemeth · staging".

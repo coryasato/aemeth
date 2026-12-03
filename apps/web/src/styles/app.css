@@ -2482,3 +2482,186 @@ button.wf:focus-visible {
     display: none;
   }
 }
+
+/* The editor (M4 Part D): the spine made editable, and the step editor in a drawer beside it. */
+.editorpage .ep {
+  border-top: 1px solid var(--border);
+}
+.editorpage .ep > section {
+  min-width: 0;
+  min-height: 0;
+}
+.editor-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left: 3px solid var(--attention-text);
+}
+.editor-notice p {
+  margin: 0;
+}
+.badge.bad {
+  border-color: var(--failed-text);
+  color: var(--failed-text);
+}
+.scard.editable .scard-main {
+  grid-template-columns: 18px 2ch minmax(0, 1fr) auto;
+}
+/* A card's grip: a button, so the keyboard moves a card as a drag does (M4 decision 13). */
+.sgrip {
+  width: 18px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: -2px;
+  cursor: grab;
+}
+.sgrip:hover,
+.sgrip[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--text);
+}
+.scard[data-moving] {
+  border-style: dashed;
+  opacity: 0.7;
+}
+.scard[data-drop-position="before"] {
+  box-shadow: 0 -3px 0 0 var(--accent);
+}
+.scard[data-drop-position="after"] {
+  box-shadow: 0 3px 0 0 var(--accent);
+}
+.slink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.slink:hover {
+  text-decoration: underline;
+}
+/* The whole card selects its step: the button's box is stretched over it, under the grip. */
+.scard.editable .slink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.scard.editable .sgrip {
+  position: relative;
+  z-index: 1;
+}
+.scard.maker {
+  border-color: var(--running-text);
+}
+.sadd {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+/* Over the spine's own line, which runs on to the ending under it. */
+.sadd .mini {
+  background: var(--bg);
+}
+/* A lane card is narrower and has a grip too: what it touches gives way to its name. */
+.scard.editable.in-lane .sfx {
+  max-width: 16ch;
+}
+.sadding {
+  position: absolute;
+  z-index: 3;
+  padding-bottom: 16px;
+}
+.picker.addpicker {
+  width: 640px;
+  max-height: 420px;
+  overflow: auto;
+}
+.picker.inline {
+  width: auto;
+  max-width: none;
+  box-shadow: none;
+}
+button.src {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.src:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.src.block {
+  display: grid;
+  grid-template-columns: 24ch minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 4px 8px;
+}
+.src.no {
+  color: var(--text-muted);
+}
+button.src:disabled {
+  cursor: default;
+}
+.srcfit {
+  flex: none;
+  max-width: 28ch;
+  text-align: right;
+  font-size: 11px;
+}
+.stepedit {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.stepedit .insp-head {
+  border-bottom: 1px solid var(--border);
+}
+.stepedit .pick {
+  width: 100%;
+  justify-content: space-between;
+}
+.stepedit .input {
+  width: 100%;
+}
+.sfx-list {
+  color: var(--text-muted);
+}
+.between {
+  justify-content: space-between;
+}
+.minh0 {
+  min-height: 0;
+}
+.readonly-why {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+.rsteps {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px 16px;
+}
+.rstep {
+  display: grid;
+  grid-template-columns: 3ch 18ch 28ch minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: center;
+  min-height: 32px;
+  border-bottom: 1px solid var(--border);
+}

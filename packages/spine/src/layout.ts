@@ -26,6 +26,8 @@ export const sizes = {
   arrow: 22,
   /** A terminal, and a reference to a step drawn elsewhere. */
   terminal: 28,
+  /** The editor's "+ Add a step" under a section's cards. */
+  add: 28,
   /** Where the spine's own line runs, and how far an ending under it is set in. */
   rail: 38,
   inset: 14,
@@ -106,11 +108,22 @@ export type Way = {
   readonly label: { readonly x: number; readonly y: number; readonly text: string } | undefined;
 };
 
+/** What the layout is for: a recipe to read, or a draft in the editor. */
+export type LayoutMode = "Read" | "Edit";
+
+/** A part of the drawing that has a heading. */
+export type Section = "Main" | "Finally" | "Unreached";
+
 export type SpineLayout = {
   readonly width: number;
   readonly height: number;
-  /** The headings: "Main path" and, if the recipe has `finally` steps, "Finally". */
-  readonly heads: ReadonlyArray<Box & { readonly section: "Main" | "Finally" }>;
+  /**
+   * The headings: "Main path" and, if the recipe has `finally` steps, "Finally". For the editor
+   * "Finally" is always there, and "Unreached" is over the failure paths nothing leads to.
+   */
+  readonly heads: ReadonlyArray<Box & { readonly section: Section }>;
+  /** For the editor: where "+ Add a step" goes, under the cards of each section. Empty otherwise. */
+  readonly adds: ReadonlyArray<Box & { readonly section: "Main" | "Finally" }>;
   /** The rule over `finally`, if there is one. */
   readonly divider: Line | undefined;
   /** The spine's own line, behind the cards of each section. */
@@ -122,7 +135,8 @@ export type SpineLayout = {
   readonly ways: ReadonlyArray<Way>;
   /**
    * Steps the layout could not place: no edge reaches them from the start. The validator
-   * refuses such a recipe, so this is empty for one that is valid; a draft may have some.
+   * refuses such a recipe, so this is empty for one that is valid; a draft may have some. For
+   * the editor they are placed, under "Unreached", and this is empty.
    */
   readonly unplaced: ReadonlyArray<StepId>;
 };
@@ -190,12 +204,19 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
  * It never fails: a step whose block the catalog lacks is drawn without one, an edge to a step
  * that does not exist or is drawn already is a reference to it by name, and a step nothing
  * reaches is listed in `unplaced`.
+ *
+ * The mode `"Edit"` lays it out for the editor (M4 Part D): room for "+ Add a step" under the main path
+ * and under `finally`, which then always has its heading, and the steps nothing reaches drawn
+ * in the lane under a heading of their own, since a failure path that nothing leads to is kept
+ * (M4 decision 22).
  */
 export const layoutOf = (
   recipe: Recipe,
   blocks: ReadonlyArray<BlockSpec>,
   notes: ReadonlyMap<string, string> = new Map(),
+  mode: LayoutMode = "Read",
 ): SpineLayout => {
+  const editing = mode === "Edit";
   const steps = new Map<StepId, Step>();
   for (const node of recipe.nodes) {
     if (!steps.has(node.id)) {
@@ -393,12 +414,50 @@ export const layoutOf = (
     y = Math.max(y, laneFloor);
   }
 
-  // The spine's steps lead one to the next, and the last one to the main path's ending, under
-  // it. Beside that ending is the one no edge leads to: a cancel, which lands between steps.
-  const rails: Array<Line> = [];
   const heads: Array<SpineLayout["heads"][number]> = [
     { section: "Main", x: 0, y: 0, width: sizes.cardWidth, height: sizes.head },
   ];
+  const adds: Array<SpineLayout["adds"][number]> = [];
+
+  // For the editor, the steps nothing reaches: each chain of them from its first step, in the
+  // lane under the failure paths that are led to. A step of a loop among them starts one too.
+  if (editing) {
+    const loose = () =>
+      [...steps.values()].filter((use) => !placed.has(use.id) && !inFinally.has(use.id));
+    const ledTo = new Set(
+      loose().flatMap((use) =>
+        recipe.edges.flatMap((edge) =>
+          edge.from === use.id && edge.to._tag === "Step" ? [edge.to.id] : [],
+        ),
+      ),
+    );
+    const firsts = [...loose().filter((use) => !ledTo.has(use.id)), ...loose()];
+    let top = laneFloor;
+    for (const use of firsts) {
+      if (placed.has(use.id)) {
+        continue;
+      }
+      if (!heads.some((head) => head.section === "Unreached")) {
+        heads.push({
+          section: "Unreached",
+          x: lane,
+          y: top,
+          width: sizes.laneCardWidth,
+          height: sizes.head,
+        });
+        top += sizes.head;
+      }
+      top +=
+        draw(`unreached/${use.id}`, { _tag: "Step", id: use.id }, lane, top).height + sizes.gap;
+    }
+    laneFloor = top;
+    adds.push({ section: "Main", x: 0, y, width: sizes.cardWidth, height: sizes.add });
+    y = Math.max(y + sizes.add + sizes.gap, laneFloor);
+  }
+
+  // The spine's steps lead one to the next, and the last one to the main path's ending, under
+  // it. Beside that ending is the one no edge leads to: a cancel, which lands between steps.
+  const rails: Array<Line> = [];
   for (const [at, use] of chain.entries()) {
     const outcome = outcomesOf(blockOf(use))[0];
     const next = targetOf(use.id, outcome);
@@ -425,13 +484,16 @@ export const layoutOf = (
   if (firstCard !== undefined) {
     rails.push({ x1: sizes.rail, y1: firstCard.y, x2: sizes.rail, y2: y });
   }
-  terminal(cancelKey, { result: "Cancelled" }, lane, y);
-  y += sizes.terminal + sizes.gap;
+  // A draft with no main path has no ending yet: the editor draws only where a step is added.
+  if (!editing || chain.length > 0) {
+    terminal(cancelKey, { result: "Cancelled" }, lane, y);
+    y += sizes.terminal + sizes.gap;
+  }
 
   // `finally`, under its divider: the steps that run after any ending, in order.
   let divider: Line | undefined;
   let number = laneNumber;
-  if (hasFinally) {
+  if (hasFinally || editing) {
     y += sizes.divider;
     divider = { x1: 0, y1: y, x2: right, y2: y };
     y += sizes.divider;
@@ -446,7 +508,13 @@ export const layoutOf = (
         y += card(use, "Finally", 0, y, number).height + sizes.gap;
       }
     }
-    rails.push({ x1: sizes.rail, y1: top, x2: sizes.rail, y2: y - sizes.gap });
+    if (y > top) {
+      rails.push({ x1: sizes.rail, y1: top, x2: sizes.rail, y2: y - sizes.gap });
+    }
+    if (editing) {
+      adds.push({ section: "Finally", x: 0, y, width: sizes.cardWidth, height: sizes.add });
+      y += sizes.add + sizes.gap;
+    }
   }
 
   const stepOf = (to: WayTarget): StepId | undefined =>
@@ -465,6 +533,7 @@ export const layoutOf = (
     width: right,
     height: y - sizes.gap,
     heads,
+    adds,
     divider: divider === undefined ? undefined : { ...divider, x2: right },
     rails,
     cards: cards.toSorted((a, b) => a.number - b.number),

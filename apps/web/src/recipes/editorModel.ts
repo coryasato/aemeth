@@ -1,0 +1,124 @@
+import { Actor, EpochMillis, Name, Recipe, Revision, StepId, StepPlace } from "@aemeth/core";
+import { ApiRefusal } from "#domain/refusal";
+import { Theme } from "#domain/theme";
+import { Router, UiSchema } from "@effect/ui";
+import { Schema } from "effect";
+
+// The editor's Model and Messages (M4, "The web app"; design/builder.md, "The editor"), apart
+// from the Component, so that the step editor's view can send them.
+
+/**
+ * Whether the draft as it is here is the draft the engine holds (builder.md, "Saving").
+ * `Saving` is exactly while a save is in flight; an edit made meanwhile is remembered in it, so
+ * the answer leaves the draft unsaved again.
+ */
+export const SaveState = UiSchema.TaggedEnum({
+  Saved: {},
+  Unsaved: {},
+  Saving: { edited: Schema.Boolean },
+  /** The engine holds a newer draft, at this revision. Nothing is saved over it unasked (M4 decision 11). */
+  Conflict: { revision: Revision, savedBy: Actor },
+  Failed: { refusal: ApiRefusal },
+});
+export type SaveState = typeof SaveState.Type;
+
+/** The picker that adds a step: where the step would go, what it is drawn under, and its filter. */
+const Adding = Schema.Struct({
+  place: StepPlace,
+  /** "Main", "Finally", or the step whose card it opens under. */
+  under: Schema.String,
+  text: Schema.String,
+});
+
+/** The picker of sources that is open in the step editor: an input's, or the for-each's for `null`. */
+const Picking = Schema.Struct({ input: Schema.NullOr(Name), text: Schema.String });
+
+/**
+ * Text a person wrote that is not yet a value the draft can hold: a step id that is taken, a
+ * literal that does not fit. It stays the field's, with what is wrong, and the draft stays a
+ * document the engine will take (M4 decision 21).
+ */
+const Problem = Schema.Struct({
+  step: StepId,
+  /** `null` for the step's id, an input's name for its literal. */
+  input: Schema.NullOr(Name),
+  text: Schema.String,
+  says: Schema.String,
+});
+
+/** Whether the person is on their way out with the draft not saved (M4 decision 44). */
+export const Leaving = UiSchema.TaggedEnum({
+  No: {},
+  /** A navigation away was held: it runs once the draft is saved. */
+  Held: { attempt: Router.Attempt },
+  /** The person chose to leave without saving: nothing holds a navigation any more. */
+  Abandoned: {},
+});
+
+export const RecipeEditorModel = Schema.Struct({
+  // The draft is the person's own work, so it is Model and not query data.
+  draft: Recipe,
+  revision: Revision,
+  savedAt: EpochMillis,
+  /** Counts edits, so the autosave's wait starts again on each. */
+  edits: Schema.Int,
+  save: SaveState,
+  adding: Schema.NullOr(Adding),
+  picking: Schema.NullOr(Picking),
+  problem: Schema.NullOr(Problem),
+  leaving: Leaving,
+});
+export type RecipeEditorModel = typeof RecipeEditorModel.Type;
+
+/** One of the editor's lists, as a Message names it: the main path with `finally`, or a failure path by its first step. */
+const List = Schema.NullOr(StepId);
+
+export const RecipeEditorMessage = UiSchema.TaggedEnum({
+  // The spine
+  ClickedStep: { step: StepId },
+  ClickedAdd: { place: StepPlace, under: Schema.String },
+  UpdatedAddText: { text: Schema.String },
+  /** A block chosen for the step being added, as `id@version`. */
+  PickedBlock: { key: Schema.String },
+  /** The card at `from` of a list is to end up at `to`; `list` is null for the main path with `finally`. */
+  MovedStep: { list: List, from: Schema.Int, to: Schema.Int },
+  /** Escape, or a press on what a picker was opened from: whichever picker is open closes. */
+  RequestedClosePickers: {},
+  // The step editor
+  ChangedStepId: { step: StepId, text: Schema.String },
+  ChangedStepBlock: { step: StepId, key: Schema.String },
+  ClickedRemoveStep: { step: StepId },
+  ClickedCloseStep: {},
+  /** An input's picker of sources, or the for-each's for `null`: opened, or closed if it was open. */
+  ToggledPicker: { input: Schema.NullOr(Name) },
+  UpdatedPickerText: { text: Schema.String },
+  /** A source chosen, by its binding's key. */
+  PickedSource: { step: StepId, input: Schema.NullOr(Name), key: Schema.String },
+  ClearedBinding: { step: StepId, input: Name },
+  ChangedLiteral: { step: StepId, input: Name, text: Schema.String },
+  ToggledForEach: { step: StepId, on: Schema.Boolean },
+  ChangedOnItemFailure: { step: StepId, value: Schema.String },
+  /** Where the step leads when it fails, as the `select`'s value. */
+  ChangedFailureTarget: { step: StepId, key: Schema.String },
+  ChangedFailurePathEnd: { head: StepId, undo: Schema.String },
+  // Saving, which a Subscription asks for two seconds after the last edit
+  RequestedSave: {},
+  SucceededSaveDraft: { revision: Revision, savedAt: EpochMillis },
+  FailedSaveDraft: { refusal: ApiRefusal },
+  ClickedKeepMine: {},
+  ClickedLoadTheirs: {},
+  ClickedRetrySave: {},
+  // Leaving with the draft not saved: the navigation is held, and the draft saved first
+  RequestedLeave: { attempt: Router.Attempt },
+  ClickedLeaveUnsaved: {},
+  ClickedStay: {},
+  ClickedTheme: {},
+});
+export type RecipeEditorMessage = typeof RecipeEditorMessage.Type;
+
+export const RecipeEditorEvents = UiSchema.TaggedEnum({
+  /** The theme the switcher in the editor's bar asks for; the app owns it. */
+  RequestedTheme: { theme: Theme },
+  /** After a conflict: the person asked for the draft the engine holds, in place of theirs. */
+  RequestedTheirDraft: {},
+});

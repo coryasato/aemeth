@@ -12,6 +12,12 @@ const start = Schema.optional(Schema.String);
 /** Which of a run's three views its left pane shows. */
 export const RunView = Schema.Literals(["timeline", "log", "resources"]);
 
+/** The editor's two tabs. */
+const EditorTab = Schema.Literals(["steps", "details"]);
+
+/** What the editor's drawer shows. With a step selected and none named, the step. */
+const EditorDrawer = Schema.Literals(["step", "checks", "changes", "publish"]);
+
 /** The app's routes. Pages build links from these; only `App` navigates with them. */
 export const AppRoute = Route.union({
   /** The run list, with its filters and the run selected for the preview (design decisions 58 to 62). */
@@ -43,6 +49,19 @@ export const AppRoute = Route.union({
   /** The recipe list, with the recipe selected for the preview (design decisions 46 and 62). */
   Recipes: Route.make("/recipes", { search: { recipe: Schema.optional(RecipeId), start } }),
   Recipe: Route.make("/recipes/:recipeId", { params: { recipeId: RecipeId }, search: { start } }),
+  /**
+   * A recipe's draft in the editor (M4, "The web app"): its tab, the step selected, and what the
+   * drawer beside the spine shows, so that a link opens the same state.
+   */
+  RecipeEdit: Route.make("/recipes/:recipeId/edit", {
+    params: { recipeId: RecipeId },
+    search: {
+      tab: EditorTab.pipe(Schema.withDecodingDefaultKey(Effect.succeed("steps" as const))),
+      step: Schema.optional(StepId),
+      drawer: Schema.optional(EditorDrawer),
+      start,
+    },
+  }),
   NotFound: Route.make("/*"),
 });
 export type AppRoute = typeof AppRoute.Type;
@@ -58,6 +77,8 @@ export const withStart = (route: AppRoute, recipe?: string): AppRoute =>
     Run: (r) => ({ ...r, search: { ...r.search, start: recipe ?? "" } }),
     Recipes: (r) => ({ ...r, search: { ...r.search, start: recipe ?? "" } }),
     Recipe: (r) => ({ ...r, search: { ...r.search, start: recipe ?? r.params.recipeId } }),
+    // A draft is not what a run starts on: from the editor the panel opens on the chooser.
+    RecipeEdit: (r) => ({ ...r, search: { ...r.search, start: recipe ?? "" } }),
     NotFound: () => AppRoute.Runs({ search: { start: recipe ?? "" } }),
   });
 
@@ -68,5 +89,6 @@ export const withoutStart = (route: AppRoute): AppRoute =>
     Run: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
     Recipes: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
     Recipe: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
+    RecipeEdit: (r) => ({ ...r, search: { ...r.search, start: undefined } }),
     NotFound: (r) => r,
   });

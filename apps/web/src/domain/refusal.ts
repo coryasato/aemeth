@@ -9,6 +9,8 @@ import { Cause, Option, Schema } from "effect";
 export const ApiRefusal = Schema.Union([
   Refusal,
   Schema.Struct({ error: Schema.Literal("Unreachable") }),
+  /** The UI's own too: a draft that could not be written as a document, so it was not sent. */
+  Schema.Struct({ error: Schema.Literal("DraftNotWritable") }),
 ]);
 export type ApiRefusal = typeof ApiRefusal.Type;
 

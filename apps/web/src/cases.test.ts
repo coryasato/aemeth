@@ -4,6 +4,7 @@ import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { refusal } from "#domain/wording";
 import { appCases } from "./App.cases";
+import { recipeEditorPageCases } from "./pages/recipes/RecipeEditorPage.cases";
 import { recipePageCases } from "./pages/recipes/RecipePage.cases";
 import { runListPageCases } from "./pages/RunListPage.cases";
 import { validOf } from "./testing/logs";
@@ -13,6 +14,7 @@ import { now } from "./testing/runs";
 const AppCases = appCases(now, "UTC");
 const RunListPageCases = runListPageCases("UTC");
 const RecipePageCases = recipePageCases(now, "UTC");
+const RecipeEditorPageCases = recipeEditorPageCases(now, "UTC");
 
 /** A case by its name; a test that names one the file lacks fails here. */
 const need = <A>(found: A | undefined): A => {
@@ -150,6 +152,54 @@ describe("the workbench's cases", () => {
         .toHaveAttribute("aria-pressed", "true");
       const none = yield* HtmlPlay.fromCase(need(RecipePageCases.noSuchRecipe));
       yield* none.expect(Locator.text("The engine has no recipe by that name.")).toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("each case of the editor mounts and shows its state", () =>
+    Effect.gen(function* () {
+      const steps = HtmlLocator.role("list", { name: "Steps" });
+      const cards = Locator.inside(steps, HtmlLocator.role("listitem"));
+      const drawer = (step: string) => HtmlLocator.role("complementary", { name: `Step ${step}` });
+      const within = (text: string) => Locator.text(text, { exact: false });
+      const draft = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.theDraft));
+      yield* draft.expect(cards).toHaveCount(7);
+      yield* draft.expect(HtmlLocator.role("complementary")).toBeAbsent();
+      const selected = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.aStepSelected));
+      yield* selected.expect(drawer("restore")).toExist();
+      const loose = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.anInputNotWired));
+      yield* loose
+        .expect(
+          Locator.inside(
+            drawer("checkArchive"),
+            HtmlLocator.role("button", { name: "archive: choose where it comes from" }),
+          ),
+        )
+        .toExist();
+      const ten = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.tenSteps));
+      yield* ten.expect(cards).toHaveCount(9);
+      yield* ten.expect(Locator.text("← 6 steps")).toExist();
+      const onPath = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.aFailurePathStep));
+      yield* onPath.expect(Locator.inside(drawer("rollBack"), within("lead here."))).toExist();
+      const unreached = yield* HtmlPlay.fromCase(
+        need(RecipeEditorPageCases.aFailurePathNothingLeadsTo),
+      );
+      yield* unreached.expect(Locator.text("Nothing leads here")).toExist();
+      const each = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.forEach));
+      yield* each
+        .expect(HtmlLocator.role("checkbox", { name: "for each item of a list" }))
+        .toBeChecked(true);
+      const gate = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.aGate));
+      yield* gate.expect(HtmlLocator.role("combobox", { name: "If it is denied" })).toExist();
+      const eleven = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.elevenSteps));
+      yield* eleven.expect(HtmlLocator.role("button", { name: /^Move /u })).toHaveCount(11);
+      const readOnly = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.readOnly));
+      yield* readOnly.expect(Locator.text("read-only here")).toExist();
+      const empty = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.noStepsYet));
+      yield* empty.expect(within("This recipe has no steps yet.")).toExist();
+      const none = yield* HtmlPlay.fromCase(need(RecipeEditorPageCases.noDraft));
+      yield* none
+        .expect(Locator.text("The recipe has no draft: it was published or discarded."))
+        .toExist();
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
 });

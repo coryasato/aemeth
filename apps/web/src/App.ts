@@ -11,6 +11,7 @@ import { Html, HtmlHead } from "@effect/ui/html";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { RecipeEditorPage } from "./pages/recipes/RecipeEditorPage";
 import { RecipeListPage } from "./pages/recipes/RecipeListPage";
 import { RecipePage } from "./pages/recipes/RecipePage";
 import { RunListPage } from "./pages/RunListPage";
@@ -28,6 +29,7 @@ const AppMessage = UiSchema.TaggedEnum({
   RequestedThemeRunPage: { theme: Theme },
   RequestedThemeRecipePage: { theme: Theme },
   RequestedThemeRecipeListPage: { theme: Theme },
+  RequestedThemeRecipeEditorPage: { theme: Theme },
 });
 
 /**
@@ -52,7 +54,7 @@ export const themeKey = "aemeth.theme";
 const sectionOf = (route: AppRoute): Section =>
   route._tag === "Runs" || route._tag === "Run"
     ? "Runs"
-    : route._tag === "Recipes" || route._tag === "Recipe"
+    : route._tag === "Recipes" || route._tag === "Recipe" || route._tag === "RecipeEdit"
       ? "Recipes"
       : null;
 
@@ -107,6 +109,8 @@ const AppNoDeps = Html.component({
     RequestedThemeRunPage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
     RequestedThemeRecipePage: ($, { theme }) => $.evolve({ theme }).run(SaveTheme.make({ theme })),
     RequestedThemeRecipeListPage: ($, { theme }) =>
+      $.evolve({ theme }).run(SaveTheme.make({ theme })),
+    RequestedThemeRecipeEditorPage: ($, { theme }) =>
       $.evolve({ theme }).run(SaveTheme.make({ theme })),
   },
   subscriptions: ($) => [
@@ -200,6 +204,15 @@ const AppNoDeps = Html.component({
               props: { route: r, timeZone: h.props.timeZone, theme: model.theme },
               onEmit: {
                 RequestedTheme: ({ theme }) => AppMessage.RequestedThemeRecipePage({ theme }),
+              },
+            }),
+          RecipeEdit: (r) =>
+            RecipeEditorPage(h, {
+              // One instance a recipe: another recipe's draft is read fresh.
+              key: `edit/${r.params.recipeId}`,
+              props: { route: r, timeZone: h.props.timeZone, theme: model.theme },
+              onEmit: {
+                RequestedTheme: ({ theme }) => AppMessage.RequestedThemeRecipeEditorPage({ theme }),
               },
             }),
           NotFound: () =>

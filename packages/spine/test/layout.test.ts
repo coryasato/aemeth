@@ -225,3 +225,70 @@ describe("the layout's text", () => {
     expect(columnsIn(1, 12)).toBe(1);
   });
 });
+
+describe("the layout for the editor", () => {
+  const overlaps = (a: Box, b: Box): boolean =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  it("leaves a recipe's cards where they are and adds room to add a step under each section", () => {
+    for (const { recipe } of valids) {
+      const plain = layoutOf(recipe, catalog);
+      const editing = layoutOf(recipe, catalog, new Map(), "Edit");
+      expect(plain.adds).toEqual([]);
+      expect(editing.adds.map((add) => add.section)).toEqual(["Main", "Finally"]);
+      expect(editing.heads.map((head) => head.section)).toEqual(["Main", "Finally"]);
+      expect(editing.unplaced).toEqual([]);
+      // The main path and the lane are drawn as they were: only what is under them moves down.
+      const kept = (layout: SpineLayout) =>
+        layout.cards
+          .filter((card) => card.place !== "Finally")
+          .map(({ step, x, y, width, height }) => ({ step, x, y, width, height }));
+      expect(kept(editing)).toEqual(kept(plain));
+      const boxes: ReadonlyArray<Box> = [
+        ...editing.cards,
+        ...editing.adds,
+        ...editing.terminals,
+        ...editing.heads,
+      ];
+      for (const [index, a] of boxes.entries()) {
+        for (const b of boxes.slice(index + 1)) {
+          expect(overlaps(a, b), `${recipe.id}: ${JSON.stringify(a)} ${JSON.stringify(b)}`).toBe(
+            false,
+          );
+        }
+      }
+      expect(editing.height).toBeGreaterThan(plain.height);
+    }
+  });
+
+  it("draws a failure path nothing leads to, under a heading of its own", () => {
+    const { recipe } = valid("gradual-release");
+    const loose = {
+      ...recipe,
+      edges: recipe.edges.filter((edge) => !(edge.to._tag === "Step" && edge.to.id === "rollBack")),
+    };
+    expect(layoutOf(loose, catalog).unplaced).toEqual(["rollBack"]);
+    const editing = layoutOf(loose, catalog, new Map(), "Edit");
+    expect(editing.unplaced).toEqual([]);
+    expect(editing.heads.map((head) => head.section)).toEqual(["Main", "Unreached", "Finally"]);
+    const card = editing.cards.find((each) => each.step === "rollBack");
+    const head = editing.heads.find((each) => each.section === "Unreached");
+    expect(card?.place).toBe("Lane");
+    expect(card?.from).toBe(0);
+    expect(card?.x).toBe(head?.x);
+    expect(card?.y).toBe((head?.y ?? 0) + sizes.head);
+    // Its own way out is drawn, as any lane card's is.
+    expect(editing.ways.some((way) => way.from === "rollBack")).toBe(true);
+  });
+
+  it("draws a recipe with no steps as two places to add one, and no ending", () => {
+    const { recipe } = valid("restore-drill");
+    const empty = { ...recipe, nodes: [], edges: [], finally: [], invariants: [] };
+    const editing = layoutOf(empty, catalog, new Map(), "Edit");
+    expect(editing.cards).toEqual([]);
+    expect(editing.terminals).toEqual([]);
+    expect(editing.adds.map((add) => add.section)).toEqual(["Main", "Finally"]);
+    // Read-only, the same document is the lone ending Part A found.
+    expect(layoutOf(empty, catalog).terminals.map((each) => each.key)).toEqual([cancelKey]);
+  });
+});

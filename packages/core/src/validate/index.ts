@@ -39,6 +39,7 @@ export type {
   WiringError,
 } from "./model";
 export { limits } from "./model";
+export { literalFits } from "./wiring";
 export type { CleanupOutcome, MainEnd, MainOutcome, Path, PathEntry, RunResult } from "./paths";
 export type { AlwaysOnRule, RuleName, Violation } from "./rules";
 export type { EntryView, Origin, PathView, Touch } from "./view";

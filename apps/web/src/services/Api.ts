@@ -1,10 +1,14 @@
 import {
   AcknowledgedResponse,
   AttentionResponse,
+  BlockCatalog,
   CountsResponse,
+  Draft,
+  DraftSaved,
   EventResponse,
   EventsResponse,
   Me,
+  Recipe,
   RecipeResponse,
   RecipesResponse,
   RecipeWithBlocks,
@@ -17,13 +21,14 @@ import type {
   CountsQuery,
   ListRunsQuery,
   RecipeId,
+  Revision,
   RunEvent,
   RunId,
   RunSummary,
   StepId,
 } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
-import { Context, Deferred, Effect, Layer, Stream } from "effect";
+import { Context, Deferred, Effect, Layer, Schema as EffectSchema, Stream } from "effect";
 import type { Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -76,6 +81,15 @@ export class Api extends Context.Service<
       recipe: RecipeId,
       inputs: { readonly [name: string]: Schema.Json },
     ) => Effect.Effect<RunId, ApiRefused>;
+    /** Every block the engine has a declaration of: what a draft is validated against. */
+    readonly blocks: Effect.Effect<BlockCatalog, ApiRefused>;
+    /** A recipe's draft: it has at most one. */
+    readonly draft: (id: RecipeId) => Effect.Effect<Draft, ApiRefused>;
+    /** Saves a draft, if `revision` is the one the engine holds; refused with `DraftChanged` if not. */
+    readonly saveDraft: (
+      recipe: Recipe,
+      revision: Revision,
+    ) => Effect.Effect<DraftSaved, ApiRefused>;
     readonly deny: (runId: RunId, step: StepId) => Effect.Effect<RunEvent, ApiRefused>;
     readonly cancel: (runId: RunId) => Effect.Effect<RunEvent, ApiRefused>;
     readonly acknowledge: (runId: RunId, note: string) => Effect.Effect<Acknowledgment, ApiRefused>;
@@ -151,6 +165,17 @@ export class Api extends Context.Service<
               ),
         );
 
+      const put = <A>(schema: Schema.Codec<A, unknown>, path: string, body: Schema.Json) =>
+        read(
+          schema,
+          HttpClientRequest.put(`${origin}/api${path}`).pipe(
+            HttpClientRequest.bodyJsonUnsafe(body),
+          ),
+        );
+
+      // A recipe document as the engine reads it. A draft always encodes (M4 decision 21).
+      const encodeRecipe = EffectSchema.encodeEffect(Recipe);
+
       // Each run's log as far as it has been read. A log only grows, so what was read stays true.
       const logs = new Map<RunId, ReadonlyArray<RunEvent>>();
       const events = (runId: RunId) =>
@@ -189,6 +214,18 @@ export class Api extends Context.Service<
           }).pipe(Effect.map(({ event }) => event)),
         start: (recipe, inputs) =>
           post(StartedResponse, "/runs", { recipe, inputs }).pipe(Effect.map(({ runId }) => runId)),
+        blocks: get(BlockCatalog, "/blocks"),
+        draft: (id) => get(Draft, `/recipes/${encodeURIComponent(id)}/draft`),
+        saveDraft: (recipe, revision) =>
+          encodeRecipe(recipe).pipe(
+            Effect.catch(() => refused({ error: "DraftNotWritable" })),
+            Effect.flatMap((document) =>
+              put(DraftSaved, `/recipes/${encodeURIComponent(recipe.id)}/draft`, {
+                recipe: document,
+                revision,
+              }),
+            ),
+          ),
         deny: (runId, step) =>
           post(EventResponse, `${runPath(runId)}/gates/${encodeURIComponent(step)}/deny`).pipe(
             Effect.map(({ event }) => event),
