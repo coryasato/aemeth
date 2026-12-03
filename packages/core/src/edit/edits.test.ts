@@ -41,6 +41,7 @@ import {
   setFailurePathEnd,
   setFailureTarget,
   setForEach,
+  setInputType,
   setTitle,
   StepPlace,
 } from "./edits";
@@ -1088,6 +1089,17 @@ describe("the edits of Details", () => {
     expect(removed).toEqual({ ...release, inputs: { things: release.inputs[things] } });
     expect(removeInput(release, name("ghost"))).toBe(release);
     expect(removeInput(release, name("toString"))).toBe(release);
+  });
+
+  it("give a recipe input another type in its place, and nothing to an input that is not there", () => {
+    const retyped = setInputType(release, target, { _tag: "Text" });
+    expect(Object.entries(retyped.inputs)).toEqual([
+      ["things", release.inputs[things]],
+      ["target", { type: { _tag: "Text" } }],
+    ]);
+    expect({ ...retyped, inputs: 0 }).toEqual({ ...release, inputs: 0 });
+    expect(setInputType(release, name("ghost"), { _tag: "Text" })).toBe(release);
+    expect(setInputType(release, name("toString"), { _tag: "Text" })).toBe(release);
   });
 
   it("declare a check once, and take one away", () => {

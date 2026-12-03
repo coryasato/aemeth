@@ -59,6 +59,8 @@ export const AppRoute = Route.union({
       tab: EditorTab.pipe(Schema.withDecodingDefaultKey(Effect.succeed("steps" as const))),
       step: Schema.optional(StepId),
       drawer: Schema.optional(EditorDrawer),
+      /** What the lane beside the steps shows: failure paths, or with "values" the values (design decision 70). */
+      lane: Schema.optional(Schema.Literal("values")),
       start,
     },
   }),

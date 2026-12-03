@@ -205,9 +205,8 @@ const reachedNote = (
  */
 export const marksOf = (valid: ValidRecipe, index: number, at: number | null): PathMarks => {
   const path = valid.paths[index];
-  const cards = new Map<string, CardMark>();
   if (path === undefined) {
-    return { cards, ways: new Set(), canceled: false, steps: 0 };
+    return { cards: new Map(), ways: new Set(), canceled: false, steps: 0 };
   }
   const steps = [...valid.resolved.main, ...valid.resolved.finally].map((each) => each.step.id);
   // A cancel between steps lands before the step the run would have gone on to.
@@ -226,6 +225,49 @@ export const marksOf = (valid: ValidRecipe, index: number, at: number | null): P
         : onward._tag === "Step"
           ? onward.step.step.id
           : undefined;
+  return walkedMarks(path, steps, landsBefore, at, (entry, place) =>
+    reachedNote(valid, index, path, entry, place),
+  );
+};
+
+/**
+ * How a path marks the spine when there is no valid recipe to read it from: a path a failing
+ * check names (design decision 69). Only shown, never stepped through. A cancel lands before
+ * the step the draft's edges lead to from the last step that ran.
+ */
+export const shownMarksOf = (recipe: Recipe, path: Path): PathMarks => {
+  const last = path.entries.findLast((entry) => entry.phase === "Main");
+  const onward =
+    last === undefined
+      ? recipe.start
+      : last.outcome === "Succeeded" || last.outcome === "Approved"
+        ? recipe.edges.find((edge) => edge.from === last.step && edge.on === last.outcome)?.to
+        : undefined;
+  const landsBefore =
+    path.main.result !== "Cancelled" || onward === undefined
+      ? undefined
+      : typeof onward === "string"
+        ? onward
+        : onward._tag === "Step"
+          ? onward.id
+          : undefined;
+  return walkedMarks(
+    path,
+    recipe.nodes.map((node) => node.id),
+    landsBefore,
+    null,
+    () => "",
+  );
+};
+
+const walkedMarks = (
+  path: Path,
+  steps: ReadonlyArray<string>,
+  landsBefore: string | undefined,
+  at: number | null,
+  noteOf: (entry: PathEntry, at: number) => string,
+): PathMarks => {
+  const cards = new Map<string, CardMark>();
   for (const step of steps) {
     const places = path.entries.flatMap((entry, place) => (entry.step === step ? [place] : []));
     const entries = places.flatMap((place) => path.entries[place] ?? []);
@@ -251,7 +293,7 @@ export const marksOf = (valid: ValidRecipe, index: number, at: number | null): P
       const after = places.filter((place) => place > at);
       const next = path.entries[at + 1];
       if (reached !== undefined && places.includes(at)) {
-        cards.set(step, { state: "Reached", note: reachedNote(valid, index, path, reached, at) });
+        cards.set(step, { state: "Reached", note: noteOf(reached, at) });
       } else if (before.length > 0) {
         // A step behind says how it ended: one the path stopped at keeps its mark.
         const lastPlace = before.at(-1) ?? 0;

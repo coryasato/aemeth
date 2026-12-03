@@ -25,6 +25,7 @@ import {
   setFailurePathEnd,
   setFailureTarget,
   setForEach,
+  setInputType,
   setTitle,
 } from "./edits";
 import { listShape } from "./shape";
@@ -152,6 +153,7 @@ const editOf = (recipe: Recipe, next: (choices: number) => number): Applied => {
     () => off("addInput", addInput(recipe, input(), { _tag: "Text" })),
     () => off("renameInput", renameInput(recipe, input(), input())),
     () => off("removeInput", removeInput(recipe, input())),
+    () => off("setInputType", setInputType(recipe, input(), { _tag: "Text" })),
     () => off("addCheck", addCheck(recipe, recipe.invariants[next(4)] ?? check())),
     () => off("removeCheck", removeCheck(recipe, recipe.invariants[next(4)] ?? check())),
   ];
@@ -282,6 +284,7 @@ describe("the builder's edits", () => {
       "addInput",
       "renameInput",
       "removeInput",
+      "setInputType",
       "addCheck",
       "removeCheck",
     ];

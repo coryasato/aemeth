@@ -641,6 +641,20 @@ export const removeInput = (recipe: Recipe, name: Name): Recipe =>
         inputs: entries(recipe.inputs, (each, input) => (each === name ? [] : [[each, input]])),
       };
 
+/**
+ * Gives a recipe input another type, in its place. What is bound to it is left for the
+ * validator to hold to the new type. Nothing changes if the recipe has no such input.
+ */
+export const setInputType = (recipe: Recipe, name: Name, type: DataType): Recipe =>
+  own(recipe.inputs, name) === undefined
+    ? recipe
+    : {
+        ...recipe,
+        inputs: entries(recipe.inputs, (each, input) => [
+          [each, each === name ? { ...input, type } : input],
+        ]),
+      };
+
 /** Whether two declared checks are the same rule of the same things. */
 export const sameCheck = (a: InvariantRef, b: InvariantRef): boolean => Equal.equals(a, b);
 

@@ -9,7 +9,7 @@ import { fakeEngine } from "../../testing/fakeEngine";
 import { recipeIdOf } from "../../testing/logs";
 import { RecipeEditorPage } from "./RecipeEditorPage";
 
-// The editor for each state Part D draws, for the workbench (`bun run dev`, then
+// The editor for each state Parts D and E draw, for the workbench (`bun run dev`, then
 // `/__workbench/`) and for the tests that mount them. Each draft is made from a recipe file by
 // core's own edits, and answered by the fake engine with the block catalog.
 
@@ -36,13 +36,19 @@ const UnframedRecipeEditorPage = Html.component({
 
 /** The cases, with each draft saved a minute before `at`, drawn in `zone`. */
 export const recipeEditorPageCases = (at: number, zone: string) => {
-  const of = (id: string, step?: string) => {
+  const of = (
+    id: string,
+    step?: string,
+    more: Partial<Parameters<typeof AppRoute.RecipeEdit>[0]["search"]> = {},
+  ) => {
     const route = AppRoute.RecipeEdit({
       params: { recipeId: recipeIdOf(id) },
-      search:
-        step === undefined
-          ? { tab: "steps" }
-          : { tab: "steps", step: stepIdOf(step), drawer: "step" },
+      search: {
+        ...(step === undefined
+          ? { tab: "steps" as const }
+          : { tab: "steps" as const, step: stepIdOf(step), drawer: "step" as const }),
+        ...more,
+      },
     });
     return {
       props: { route, timeZone: zone },
@@ -65,6 +71,15 @@ export const recipeEditorPageCases = (at: number, zone: string) => {
     readOnly: of("nightly-restore"),
     noStepsYet: of("nightly-export"),
     noDraft: of("secret-rotation"),
+    // Part E
+    checksHold: of("drill-holding", undefined, { drawer: "checks" }),
+    checksFail: of("drill-leaving-temp", undefined, { drawer: "checks" }),
+    wiringProblems: of("restore-drill", undefined, { drawer: "checks" }),
+    structureProblem: of("drill-unknown-input", undefined, { drawer: "checks" }),
+    readOnlyChecks: of("nightly-restore", undefined, { drawer: "checks" }),
+    values: of("drill-holding", undefined, { lane: "values" }),
+    details: of("restore-drill", undefined, { tab: "details" }),
+    detailsFailing: of("drill-leaving-temp", undefined, { tab: "details" }),
   });
 };
 

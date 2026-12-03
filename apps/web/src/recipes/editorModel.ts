@@ -1,4 +1,5 @@
 import { Actor, EpochMillis, Name, Recipe, Revision, StepId, StepPlace } from "@aemeth/core";
+import { CheckFieldName, DeclarableRule, DetailsField } from "#domain/details";
 import { ApiRefusal } from "#domain/refusal";
 import { Theme } from "#domain/theme";
 import { Router, UiSchema } from "@effect/ui";
@@ -55,6 +56,30 @@ export const Leaving = UiSchema.TaggedEnum({
   Abandoned: {},
 });
 
+/**
+ * Text a person wrote in a field of Details that is not yet a value the draft can hold: an empty
+ * title, an input's name that is taken. Each field keeps its own, whatever is edited elsewhere.
+ */
+const FieldProblem = Schema.Struct({
+  field: DetailsField,
+  text: Schema.String,
+  says: Schema.String,
+});
+export type FieldProblem = typeof FieldProblem.Type;
+
+/** The form that declares a check, while it is open: its rule, once chosen, and what it is about so far. */
+const NewCheck = Schema.Struct({
+  rule: Schema.NullOr(DeclarableRule),
+  about: Schema.Struct({
+    input: Schema.optionalKey(Schema.String),
+    made: Schema.optionalKey(Schema.String),
+    step: Schema.optionalKey(Schema.String),
+    then: Schema.optionalKey(Schema.String),
+    requires: Schema.optionalKey(Schema.String),
+    gate: Schema.optionalKey(Schema.String),
+  }),
+});
+
 export const RecipeEditorModel = Schema.Struct({
   // The draft is the person's own work, so it is Model and not query data.
   draft: Recipe,
@@ -67,6 +92,12 @@ export const RecipeEditorModel = Schema.Struct({
   picking: Schema.NullOr(Picking),
   problem: Schema.NullOr(Problem),
   leaving: Leaving,
+  /** The failing check whose shortest path is lit on the cards, by its row's key (design decision 69). */
+  shown: Schema.NullOr(Schema.String),
+  /** The path chosen in the chooser while the draft holds, by its choice's key. */
+  choice: Schema.NullOr(Schema.String),
+  fieldProblems: Schema.Array(FieldProblem),
+  newCheck: Schema.NullOr(NewCheck),
 });
 export type RecipeEditorModel = typeof RecipeEditorModel.Type;
 
@@ -101,6 +132,29 @@ export const RecipeEditorMessage = UiSchema.TaggedEnum({
   /** Where the step leads when it fails, as the `select`'s value. */
   ChangedFailureTarget: { step: StepId, key: Schema.String },
   ChangedFailurePathEnd: { head: StepId, undo: Schema.String },
+  // The checks, the path chooser and the lane
+  /** The checks' button in the bar: opens the drawer on them, or closes it. */
+  ClickedChecks: {},
+  /** A failing check's "Show path": lights its shortest path, or puts it away. */
+  ClickedShowPath: { key: Schema.String },
+  /** "Go to" on a problem: the step selected, with the input's picker open if there is one. */
+  ClickedGoTo: { step: StepId, input: Schema.NullOr(Name) },
+  ClickedChoice: { key: Schema.String },
+  ClickedLane: { lane: Schema.Literals(["paths", "values"]) },
+  ClickedTab: { tab: Schema.Literals(["steps", "details"]) },
+  // Details
+  ChangedTitle: { text: Schema.String },
+  ChangedDescription: { text: Schema.String },
+  ChangedInputName: { name: Name, text: Schema.String },
+  ChangedInputType: { name: Name, key: Schema.String },
+  ClickedRemoveInput: { name: Name },
+  ClickedAddInput: {},
+  ClickedRemoveCheck: { index: Schema.Int },
+  ClickedNewCheck: {},
+  ChangedNewCheckRule: { rule: Schema.NullOr(DeclarableRule) },
+  ChangedNewCheckAbout: { field: CheckFieldName, value: Schema.String },
+  ClickedAddCheck: {},
+  ClickedCancelCheck: {},
   // Saving, which a Subscription asks for two seconds after the last edit
   RequestedSave: {},
   SucceededSaveDraft: { revision: Revision, savedAt: EpochMillis },

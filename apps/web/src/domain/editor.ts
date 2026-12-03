@@ -677,7 +677,12 @@ export const checksWords = (
     case "Invariants":
       return {
         holds: false,
-        says: count(rowsOf(failure).length, "check fails", "checks fail"),
+        // A rule that fails with two messages is still one check that fails.
+        says: count(
+          new Set(failure.violations.map((violation) => violation.rule)).size,
+          "check fails",
+          "checks fail",
+        ),
       };
     case "Wiring":
       return {

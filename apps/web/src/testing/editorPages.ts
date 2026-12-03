@@ -4,6 +4,7 @@ import {
   BlockId,
   emptyRecipe,
   Name,
+  removeStep,
   renameStep,
   ResourceKind,
   setBinding,
@@ -94,6 +95,94 @@ export const drillRejoining = (): Recipe => {
       };
 };
 
+/** The drill as it is, the next version of its file: its checks hold. */
+export const drillHolding = (): Recipe => nextOf("restore-drill");
+
+/** The drill without `destroyTemp`: two rules fail, `TemporaryCleanedUp` and the declared `CleanedUp`. */
+export const drillLeavingTemp = (): Recipe =>
+  removeStep(nextOf("restore-drill"), step("destroyTemp"));
+
+/** The drill with `export` given a recipe input it does not have: it fails at `Structure`. */
+export const drillUnknownInput = (): Recipe =>
+  setBinding(nextOf("restore-drill"), step("export"), name("database"), {
+    _tag: "RecipeInput",
+    name: name("replica"),
+  });
+
+/** The drill with 60 more steps in Finally, over the cap of 64: it fails at `Size`. */
+export const drillTooLarge = (): Recipe => {
+  const drill = nextOf("restore-drill");
+  const record = drill.nodes.find((node) => node.id === "record");
+  const more = Array.from({ length: 60 }, (_, index) => step(`record${index + 2}`));
+  return record === undefined
+    ? drill
+    : {
+        ...drill,
+        nodes: [...drill.nodes, ...more.map((id) => ({ ...record, id }))],
+        finally: [...drill.finally, ...more],
+      };
+};
+
+/**
+ * The drill with fourteen exports before its own, each with a second export on its failure that
+ * rejoins the next: every way through those is a path, 2 to the 14th of them, too many to walk.
+ * Its failure paths rejoin, so it is read-only here, and its checks still run.
+ */
+export const drillManyPaths = (): Recipe => {
+  const drill = nextOf("restore-drill");
+  const first = drill.nodes.find((node) => node.id === "export");
+  const tries = Array.from({ length: 14 }, (_, index) => ({
+    main: step(`try${index + 1}`),
+    other: step(`retry${index + 1}`),
+  }));
+  const after = (index: number) => tries[index + 1]?.main ?? step("export");
+  return first === undefined
+    ? drill
+    : {
+        ...drill,
+        start: step("try1"),
+        nodes: [
+          ...tries.flatMap((each) => [
+            { ...first, id: each.main },
+            { ...first, id: each.other },
+          ]),
+          ...drill.nodes,
+        ],
+        edges: [
+          ...tries.flatMap((each, index) => [
+            {
+              from: each.main,
+              on: "Succeeded" as const,
+              to: { _tag: "Step" as const, id: after(index) },
+            },
+            {
+              from: each.main,
+              on: "Failed" as const,
+              to: { _tag: "Step" as const, id: each.other },
+            },
+            {
+              from: each.other,
+              on: "Succeeded" as const,
+              to: { _tag: "Step" as const, id: after(index) },
+            },
+          ]),
+          ...drill.edges,
+        ],
+      };
+};
+
+/** The drill with `verify`'s failure led back to `export`: its steps loop, and it is read-only here. */
+export const drillLooping = (): Recipe => {
+  const drill = nextOf("restore-drill");
+  return {
+    ...drill,
+    edges: [
+      ...drill.edges.filter((edge) => !(edge.from === "verify" && edge.on === "Failed")),
+      { from: step("verify"), on: "Failed", to: { _tag: "Step", id: step("export") } },
+    ],
+  };
+};
+
 /** A recipe as the draft the engine holds of it, saved a minute before `at`. */
 export const draftOf = (recipe: Recipe, at: number, more: Partial<Draft> = {}): Draft => ({
   recipe,
@@ -127,6 +216,10 @@ const editorDrafts = (at: number): Map<string, Draft> => {
       },
     ),
     as("nightly-export", emptyRecipe(recipeIdOf("nightly-export"), "Nightly export")),
+    // Part E: drafts whose checks hold, fail, and stop at the structure.
+    as("drill-holding", { ...drillHolding(), version: version(1) }),
+    as("drill-leaving-temp", { ...drillLeavingTemp(), version: version(1) }),
+    as("drill-unknown-input", { ...drillUnknownInput(), version: version(1) }),
   ]);
 };
 

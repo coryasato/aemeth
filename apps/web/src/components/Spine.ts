@@ -3,6 +3,7 @@ import { itemsOf } from "#domain/editor";
 import type { ListKey } from "#domain/editor";
 import { touchesOf } from "#domain/spine";
 import type { PathMarks } from "#domain/spine";
+import type { ValueColumn } from "#domain/values";
 import { cancelKey } from "@aemeth/spine";
 import type { Box, Card, SpineLayout, Terminal, WayTarget } from "@aemeth/spine";
 import type { View } from "@effect/ui";
@@ -40,6 +41,12 @@ const headWords = {
 } as const;
 
 const px = (n: number): string => `${n}px`;
+
+/** The values lane: the space before its first column, and each column's width. */
+const laneGap = 24;
+const columnWidth = 104;
+/** The width of the line under the values that says what they mean. */
+const keyWidth = 420;
 
 /** The parts the kit's sortable list gives its view. */
 type SortableParts = Parameters<Parameters<typeof SortableList>[1]["view"]>[0];
@@ -88,9 +95,13 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
     readonly layout: SpineLayout;
     readonly marks: PathMarks | null;
     readonly edit?: SpineEdit<M, P> | undefined;
+    /** The cards at fault for the check being shown (design decision 69). */
+    readonly culprits?: ReadonlySet<string> | undefined;
+    /** The values lane in place of nothing: a column a value, in line with the cards (design decision 70). */
+    readonly values?: ReadonlyArray<ValueColumn> | undefined;
   },
 ) => {
-  const { layout, marks, edit } = options;
+  const { layout, marks, edit, culprits, values } = options;
   const taken = (key: string): string =>
     marks === null ? "" : marks.ways.has(key) ? "lit" : "dim";
 
@@ -132,7 +143,7 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
         : sortable.item({ element: h.li, id: card.step });
     return li
       .class(
-        `scard ${gate ? "gate" : ""} ${card.use.forEach === undefined ? "" : "each"} ${mark === undefined ? "" : stateClass[mark.state]} ${selected ? "sel" : ""} ${edit?.makers.has(card.step) === true ? "maker" : ""} ${edit === undefined ? "" : `editable ${card.place === "Lane" ? "in-lane" : ""}`}`,
+        `scard ${gate ? "gate" : ""} ${card.use.forEach === undefined ? "" : "each"} ${mark === undefined ? "" : stateClass[mark.state]} ${selected ? "sel" : ""} ${edit?.makers.has(card.step) === true ? "maker" : ""} ${culprits?.has(card.step) === true ? "culprit" : ""} ${edit === undefined ? "" : `editable ${card.place === "Lane" ? "in-lane" : ""}`}`,
       )
       .attr("aria-current", mark?.state === "Reached" ? "step" : selected ? "true" : undefined)
       .style(at(card))
@@ -269,15 +280,125 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
           .children(adding.picker);
   };
 
+  /**
+   * The values lane: right of everything the layout draws, a column a value. A line runs from the
+   * card that gives the value to the last card that takes it; the part only Finally steps take,
+   * if it was made, is dashed.
+   */
+  // With values shown and no card in the lane, the values take the lane's place: its lines and
+  // endings are not drawn, and the columns start right of the cards (design decision 70). A
+  // failure path's cards stay where they are, and the columns go after them.
+  const cardsRight = Math.max(
+    0,
+    ...layout.cards.filter((card) => card.place !== "Lane").map((card) => card.x + card.width),
+  );
+  const laneReplaced = values !== undefined && !layout.cards.some((card) => card.place === "Lane");
+  const valuesLeft = (laneReplaced ? cardsRight : layout.width) + laneGap;
+  const inLane = (x: number): boolean => laneReplaced && x > cardsRight;
+  const shownWays = layout.ways.filter(
+    (way) =>
+      !way.lines.some((line) => inLane(line.x1) || inLane(line.x2)) &&
+      (way.label === undefined || !inLane(way.label.x)),
+  );
+  const valuesView = () => {
+    if (values === undefined) {
+      return null;
+    }
+    const middle = (step: string): number | undefined => {
+      const card = layout.cards.find((each) => each.step === step);
+      return card === undefined ? undefined : card.y + card.base / 2;
+    };
+    const top = 44;
+    return [
+      h.div
+        .key("values-key")
+        .class("vkey muted small")
+        .style({ left: px(valuesLeft), top: px(layout.height + 4), width: px(keyWidth) })
+        .children(
+          values.length === 0
+            ? "No value is given or taken yet."
+            : "A line runs from the step that gives a value to the last step that takes it. A dashed line is a value a Finally step takes only if it was made.",
+        ),
+      ...values.map((column, index) => {
+        const x = valuesLeft + index * columnWidth;
+        const given = column._tag === "Input" ? undefined : middle(column.giver);
+        const takes = column.takers.flatMap((taker) => {
+          const y = middle(taker.step);
+          return y === undefined ? [] : [{ ...taker, y }];
+        });
+        const start = given ?? top;
+        const solid = Math.max(
+          start,
+          ...takes.filter((each) => !each.ifMade).map((each) => each.y),
+        );
+        const end = Math.max(solid, ...takes.map((each) => each.y));
+        return h.div
+          .key(`value/${column.key}`)
+          .class("vcol")
+          .attrs({
+            role: "group",
+            "aria-label": `${column._tag === "Input" ? `Input ${column.name}` : `${column.giver} ${column.names.join(", ")}`}: ${takes.length === 0 ? "taken by no step" : `taken by ${takes.map((each) => each.step).join(", ")}`}`,
+          })
+          .children(
+            h.span
+              .class("vhead col")
+              .style({ left: px(x), top: px(0), width: px(columnWidth - 8) })
+              .attr("aria-hidden", "true")
+              .children(
+                h.span
+                  .class("muted small ellipsis")
+                  .children(column._tag === "Input" ? "input" : column.giver),
+                h.span
+                  .class("ellipsis small")
+                  .children(column._tag === "Input" ? column.name : column.names.join(", ")),
+              ),
+            solid > start
+              ? h.span
+                  .class("vline")
+                  .style({ left: px(x + 12), top: px(start), height: px(solid - start) })
+              : null,
+            end > solid
+              ? h.span
+                  .class("vline dash")
+                  .style({ left: px(x + 12), top: px(solid), height: px(end - solid) })
+              : null,
+            given === undefined
+              ? null
+              : h.span
+                  .class("vcell gives")
+                  .attr("aria-hidden", "true")
+                  .style({ left: px(x), top: px(given - 9) })
+                  .children("gives"),
+            ...takes.map((taker) =>
+              h.span
+                .key(`take/${taker.step}`)
+                .class(`vcell ${taker.ifMade ? "dash" : ""}`)
+                .attr("aria-hidden", "true")
+                .style({ left: px(x), top: px(taker.y - 9) })
+                .children(taker.ifMade ? "if made" : "takes"),
+            ),
+          );
+      }),
+    ];
+  };
+  const width =
+    values === undefined
+      ? layout.width
+      : Math.max(
+          laneReplaced ? cardsRight : layout.width,
+          valuesLeft + Math.max(values.length * columnWidth, keyWidth),
+        );
+
   return h.div
     .class(`spine ${marks === null ? "" : "marked"} ${edit === undefined ? "" : "editing"}`)
-    .style({ width: px(layout.width), height: px(layout.height) })
+    .style({ width: px(width), height: px(layout.height + (values === undefined ? 0 : 48)) })
     .children(
+      valuesView(),
       h.svg
         .class("spine-lines")
         .attrs({
-          viewBox: `0 0 ${layout.width} ${layout.height}`,
-          width: String(layout.width),
+          viewBox: `0 0 ${width} ${layout.height}`,
+          width: String(width),
           height: String(layout.height),
           "aria-hidden": "true",
         })
@@ -294,10 +415,10 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
                 .class("divide")
                 .attr(
                   "d",
-                  `M${layout.divider.x1} ${layout.divider.y1}L${layout.divider.x2} ${layout.divider.y2}`,
+                  `M${layout.divider.x1} ${layout.divider.y1}L${laneReplaced ? Math.min(layout.divider.x2, cardsRight) : layout.divider.x2} ${layout.divider.y2}`,
                 ),
           // The ways a shown path takes are drawn last, over those it does not.
-          layout.ways
+          shownWays
             .toSorted((a, b) => Number(taken(a.key) === "lit") - Number(taken(b.key) === "lit"))
             .map((way) =>
               h.g
@@ -318,7 +439,7 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
                 ),
             ),
         ),
-      layout.ways.map((way) =>
+      shownWays.map((way) =>
         way.label === undefined
           ? null
           : h.span
@@ -375,31 +496,35 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
             ),
             pickerView(),
           ],
-      layout.terminals.map((terminal) =>
-        h.span
-          .key(`end/${terminal.key}`)
-          .class(`sterm r-${terminal.ending.result.toLowerCase()} ${terminalLit(terminal)}`)
-          .attr("aria-hidden", "true")
-          .style(at(terminal))
-          .children(
-            h.span.class("sterm-icon").children(Icon(h, endIcon[terminal.ending.result])),
-            h.span
-              .class("sterm-text")
-              .children(
-                terminal.text,
-                terminal.sub === ""
-                  ? null
-                  : h.span.class("sterm-sub").children(` · ${terminal.sub}`),
-              ),
-          ),
-      ),
-      layout.joins.map((join) =>
-        h.span
-          .key(`join/${join.key}`)
-          .class(`sterm ${taken(join.key)}`)
-          .attr("aria-hidden", "true")
-          .style(at(join))
-          .children(join.text),
-      ),
+      layout.terminals
+        .filter((terminal) => !inLane(terminal.x))
+        .map((terminal) =>
+          h.span
+            .key(`end/${terminal.key}`)
+            .class(`sterm r-${terminal.ending.result.toLowerCase()} ${terminalLit(terminal)}`)
+            .attr("aria-hidden", "true")
+            .style(at(terminal))
+            .children(
+              h.span.class("sterm-icon").children(Icon(h, endIcon[terminal.ending.result])),
+              h.span
+                .class("sterm-text")
+                .children(
+                  terminal.text,
+                  terminal.sub === ""
+                    ? null
+                    : h.span.class("sterm-sub").children(` · ${terminal.sub}`),
+                ),
+            ),
+        ),
+      layout.joins
+        .filter((join) => !inLane(join.x))
+        .map((join) =>
+          h.span
+            .key(`join/${join.key}`)
+            .class(`sterm ${taken(join.key)}`)
+            .attr("aria-hidden", "true")
+            .style(at(join))
+            .children(join.text),
+        ),
     );
 };

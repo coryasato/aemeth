@@ -2,7 +2,7 @@ import { recipeFiles } from "@aemeth/recipes";
 import { cancelKey, layoutOf } from "@aemeth/spine";
 import { describe, expect, it } from "@effect/vitest";
 import { catalog, validOf } from "../testing/logs";
-import { checksOf, choicesOf, endsOf, marksOf, touchesOf } from "./spine";
+import { checksOf, choicesOf, endsOf, marksOf, shownMarksOf, touchesOf } from "./spine";
 
 const valids = recipeFiles.map((file) => validOf(file.id));
 
@@ -323,5 +323,22 @@ describe("what a card says", () => {
         expect(words).toMatch(/^[A-Za-z].*\.$/u);
       }
     }
+  });
+
+  it("place a shown cancel as the chooser's marks do: never past a step that failed", () => {
+    const { recipe } = validOf("gradual-release");
+    const failing = recipe.edges.find((edge) => edge.on === "Failed" && edge.to._tag === "Step");
+    expect(failing).toBeDefined();
+    if (failing === undefined || failing.to._tag !== "Step") {
+      return;
+    }
+    // Built by hand: the validator walks no cancel right after a failure, and the marks must not
+    // follow the failure's edge if one is shown.
+    const marks = shownMarksOf(recipe, {
+      entries: [{ phase: "Main", step: failing.from, outcome: "Failed" }],
+      main: { result: "Cancelled" },
+      result: "Cancelled",
+    });
+    expect(marks.cards.get(failing.to.id)?.note).toBe("not reached");
   });
 });

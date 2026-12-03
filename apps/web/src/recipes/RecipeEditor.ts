@@ -1,4 +1,6 @@
 import {
+  addCheck,
+  addInput,
   addStep,
   BlockCatalog,
   clearBinding,
@@ -6,21 +8,32 @@ import {
   Draft,
   listShape,
   moveStep,
+  Name,
   nextStepId,
   own,
+  Prose,
   Recipe,
+  removeCheck,
+  removeInput,
   removeStep,
+  renameInput,
   renameStep,
   Revision,
+  sameCheck,
   setBinding,
   setBlock,
   setFailurePathEnd,
   setFailureTarget,
+  setDescription,
   setForEach,
+  setInputType,
+  setTitle,
   StepId,
 } from "@aemeth/core";
 import type { Binding, BlockSpec, ListShape, StepPlace } from "@aemeth/core";
+import { Icon } from "#components/icons";
 import { Spine } from "#components/Spine";
+import { StateChip } from "#components/StateChip";
 import { ThemeButton } from "#components/ThemeButton";
 import { UpdatedAt } from "#components/UpdatedAt";
 import {
@@ -38,16 +51,21 @@ import {
   withSource,
 } from "#domain/editor";
 import type { BlockChoice, Target } from "#domain/editor";
+import { checkedRowsOf, faultNotesOf, pathWords } from "#domain/checks";
+import { checkOfForm, DetailsField, nextInputName, sameField, typeChoices } from "#domain/details";
 import { ApiRefusal } from "#domain/refusal";
-import { checksOf } from "#domain/spine";
+import { checksOf, choicesOf, endsOf, marksOf, shownMarksOf } from "#domain/spine";
+import { valueColumnsOf } from "#domain/values";
 import { nextTheme, Theme } from "#domain/theme";
-import { wordsOf } from "#domain/wording";
+import { plural } from "#domain/preview";
+import { stateLabel, wordsOf } from "#domain/wording";
 import { Api } from "#services/Api";
 import { layoutOf } from "@aemeth/spine";
 import { Command, Component, Head, Router, Subscription } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { Effect, Layer, Option, Result, Schema, Stream } from "effect";
 import { AppRoute } from "../routes";
+import type { FieldProblem } from "./editorModel";
 import {
   Leaving,
   RecipeEditorEvents,
@@ -55,6 +73,8 @@ import {
   RecipeEditorModel,
   SaveState,
 } from "./editorModel";
+import { ChecksDrawer } from "./ChecksDrawer";
+import { DetailsTab } from "./DetailsTab";
 import { blockSummary, StepEditor } from "./StepEditor";
 
 const EditRoute = AppRoute.subset(["RecipeEdit"]);
@@ -136,6 +156,24 @@ const leave = (attempt: Router.Attempt) => Router.Retry.make({ attempt }).pipe(C
 const editable = (draft: Recipe): boolean => Result.isSuccess(listShape(draft));
 
 const stepIdOf = Schema.decodeOption(StepId);
+const nameOf = Schema.decodeOption(Name);
+const proseOf = Schema.decodeOption(Prose);
+
+/** Why text is not `Prose`: it is empty, or longer than 2,000 characters. */
+const proseWords = (text: string, what: string): string =>
+  text.trim() === ""
+    ? `${what} cannot be empty.`
+    : `${what} is at most 2,000 characters; this is ${text.trim().length}.`;
+
+/** The problems of Details with the one of a field put in, or taken out for `null`. */
+const problemsWith = (
+  problems: ReadonlyArray<FieldProblem>,
+  field: DetailsField,
+  problem: { readonly text: string; readonly says: string } | null,
+): ReadonlyArray<FieldProblem> => [
+  ...problems.filter((each) => !sameField(each.field, field)),
+  ...(problem === null ? [] : [{ field, ...problem }]),
+];
 
 const RecipeEditorDef = Html.component({
   name: "RecipeEditor",
@@ -272,6 +310,10 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
     picking: null,
     problem: null,
     leaving: Leaving.No(),
+    shown: null,
+    choice: null,
+    fieldProblems: [],
+    newCheck: null,
   }),
   update: {
     // The selection is the address's, so a link to it opens the same step.
@@ -473,6 +515,173 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
               setFailurePathEnd($.model.draft, specsOf($.props.catalog), head, undo),
             ),
           ),
+    // The checks open in the drawer the step editor uses; closed, the drawer goes back to the
+    // step selected, if there is one.
+    ClickedChecks: ($) =>
+      $.run(
+        Router.patchSearch(AppRoute, $.props.route, {
+          drawer:
+            $.props.route.search.drawer === "checks"
+              ? $.props.route.search.step === undefined
+                ? undefined
+                : ("step" as const)
+              : ("checks" as const),
+        }).pipe(Command.asNoop),
+      ),
+    // One path is lit at a time: a failing check's, or the chooser's. It is lit on the spine, so
+    // from Details the Steps tab is shown.
+    ClickedShowPath: ($, { key }) => {
+      const next = $.evolve({ shown: $.model.shown === key ? null : key, choice: null });
+      return $.props.route.search.tab === "steps"
+        ? next
+        : next.run(
+            Router.patchSearch(AppRoute, $.props.route, { tab: "steps" }).pipe(Command.asNoop),
+          );
+    },
+    // The step at fault, in its editor on the Steps tab, with the input's picker open.
+    ClickedGoTo: ($, { input, step }) =>
+      $.evolve({
+        adding: null,
+        problem: null,
+        newCheck: null,
+        picking: input === null ? null : { input, text: "" },
+      }).run(
+        Router.patchSearch(AppRoute, $.props.route, {
+          tab: "steps",
+          step,
+          drawer: "step" as const,
+        }).pipe(Command.asNoop),
+      ),
+    ClickedChoice: ($, { key }) =>
+      $.evolve({ choice: $.model.choice === key ? null : key, shown: null }),
+    ClickedLane: ($, { lane }) =>
+      $.run(
+        Router.patchSearch(AppRoute, $.props.route, {
+          lane: lane === "values" ? ("values" as const) : undefined,
+        }).pipe(Command.asNoop),
+      ),
+    ClickedTab: ($, { tab }) =>
+      $.evolve({ adding: null, picking: null, newCheck: null }).run(
+        Router.patchSearch(AppRoute, $.props.route, { tab }).pipe(Command.asNoop),
+      ),
+    // Details: each field is one of core's edits, and text that is not yet a value stays the
+    // field's with what is wrong (M4 decision 21), whatever is edited elsewhere.
+    ChangedTitle: ($, { text }) => {
+      if (!editable($.model.draft)) {
+        return $.model;
+      }
+      const field = DetailsField.Title();
+      const title = proseOf(text.trim());
+      return Option.isNone(title)
+        ? $.evolve({
+            fieldProblems: problemsWith($.model.fieldProblems, field, {
+              text,
+              says: proseWords(text, "A title"),
+            }),
+          })
+        : $.evolve({
+            ...changed($.model, setTitle($.model.draft, title.value)),
+            fieldProblems: problemsWith($.model.fieldProblems, field, null),
+          });
+    },
+    ChangedDescription: ($, { text }) => {
+      if (!editable($.model.draft)) {
+        return $.model;
+      }
+      const field = DetailsField.Description();
+      const description = proseOf(text.trim());
+      return Option.isNone(description)
+        ? $.evolve({
+            fieldProblems: problemsWith($.model.fieldProblems, field, {
+              text,
+              says: proseWords(text, "A description"),
+            }),
+          })
+        : $.evolve({
+            ...changed($.model, setDescription($.model.draft, description.value)),
+            fieldProblems: problemsWith($.model.fieldProblems, field, null),
+          });
+    },
+    ChangedInputName: ($, { name, text }) => {
+      const { draft } = $.model;
+      const field = DetailsField.InputName({ name });
+      const wanted = text.trim();
+      if (!editable(draft)) {
+        return $.model;
+      }
+      if (wanted === name) {
+        return $.evolve({ fieldProblems: problemsWith($.model.fieldProblems, field, null) });
+      }
+      const to = nameOf(wanted);
+      const says = Option.isNone(to)
+        ? "An input's name is one word: letters and digits, starting with a small letter, as in production."
+        : own(draft.inputs, to.value) !== undefined
+          ? `Another input is named ${to.value}.`
+          : undefined;
+      return Option.isNone(to) || says !== undefined
+        ? $.evolve({
+            fieldProblems: problemsWith($.model.fieldProblems, field, { text, says: says ?? "" }),
+          })
+        : $.evolve({
+            ...changed($.model, renameInput(draft, name, to.value)),
+            fieldProblems: problemsWith($.model.fieldProblems, field, null),
+          });
+    },
+    ChangedInputType: ($, { key, name }) => {
+      const { draft } = $.model;
+      const choice = typeChoices(draft, specsOf($.props.catalog)).find((each) => each.key === key);
+      return choice === undefined || !editable(draft)
+        ? $.model
+        : $.evolve(changed($.model, setInputType(draft, name, choice.type)));
+    },
+    ClickedRemoveInput: ($, { name }) =>
+      editable($.model.draft)
+        ? $.evolve({
+            ...changed($.model, removeInput($.model.draft, name)),
+            fieldProblems: problemsWith(
+              $.model.fieldProblems,
+              DetailsField.InputName({ name }),
+              null,
+            ),
+          })
+        : $.model,
+    // A new input is named as a new step is, and given the first type there is; the person
+    // renames it and chooses its type.
+    ClickedAddInput: ($) => {
+      const { draft } = $.model;
+      const type = typeChoices(draft, specsOf($.props.catalog))[0]?.type;
+      return type === undefined || !editable(draft)
+        ? $.model
+        : $.evolve(changed($.model, addInput(draft, nextInputName(draft), type)));
+    },
+    ClickedRemoveCheck: ($, { index }) => {
+      const check = $.model.draft.invariants[index];
+      return check === undefined || !editable($.model.draft)
+        ? $.model
+        : $.evolve(changed($.model, removeCheck($.model.draft, check)));
+    },
+    ClickedNewCheck: ($) =>
+      editable($.model.draft) ? $.evolve({ newCheck: { rule: null, about: {} } }) : $.model,
+    // Another rule asks about other things: what was chosen for the last one goes.
+    ChangedNewCheckRule: ($, { rule }) =>
+      $.model.newCheck === null ? $.model : $.evolve({ newCheck: { rule, about: {} } }),
+    ChangedNewCheckAbout: ($, { field, value }) => {
+      const form = $.model.newCheck;
+      return form === null
+        ? $.model
+        : $.evolve({ newCheck: { ...form, about: { ...form.about, [field]: value } } });
+    },
+    // A check the draft declares already is not added, and the form stays open saying so.
+    ClickedAddCheck: ($) => {
+      const form = $.model.newCheck;
+      const check = form === null ? undefined : checkOfForm(form.rule, form.about);
+      return check === undefined ||
+        !editable($.model.draft) ||
+        $.model.draft.invariants.some((each) => sameCheck(each, check))
+        ? $.model
+        : $.evolve({ ...changed($.model, addCheck($.model.draft, check)), newCheck: null });
+    },
+    ClickedCancelCheck: ($) => $.evolve({ newCheck: null }),
     // One save is in flight at a time: asked for again while it is, nothing is sent.
     RequestedSave: ($) =>
       $.model.save._tag === "Unsaved"
@@ -574,7 +783,10 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
     const blocks = specsOf(catalog);
     const listed = listShape(draft);
     const shape = Result.getOrUndefined(listed);
-    const checks = checksWords(checkedOf(draft, blocks), draft, checksOf(draft).length);
+    const result = checkedOf(draft, blocks);
+    const checks = checksWords(result, draft, checksOf(draft).length);
+    const checked = checkedRowsOf(result, draft);
+    const tab = route.search.tab;
     const selected =
       route.search.step === undefined
         ? undefined
@@ -615,10 +827,19 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
                 : "Not saved",
           initial.basedOn === null ? " · not published yet" : ` · based on v${initial.basedOn}`,
         ),
-      h.span
-        .class(`badge ${checks.holds ? "" : "bad"}`)
-        .attr("title", "The checks, by the validator, on this draft as it is here")
-        .children(checks.says),
+      h.button
+        .class(`btn checksbtn ${checks.holds ? "" : "bad"}`)
+        .attrs({
+          type: "button",
+          "aria-pressed": route.search.drawer === "checks" ? "true" : "false",
+          title: "The checks, by the validator, on this draft as it is here",
+        })
+        .on("click", RecipeEditorMessage.ClickedChecks())
+        .children(
+          Icon(h, checks.holds ? "succeeded" : "failed"),
+          checks.says,
+          h.span.class("muted").attr("aria-hidden", "true").children("▾"),
+        ),
       ThemeButton(h, h.props.theme, RecipeEditorMessage.ClickedTheme()),
     );
 
@@ -738,44 +959,50 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
               .class("prose muted")
               .children("Its checks still run. To edit it here, change its file to that shape."),
           ),
-        h.div.class("scroll").children(
-          h.div
-            .class("group")
-            .children(
-              h.span.class("strong").children("Steps, as the document has them"),
-              h.span.class("muted hint").children(" each step, and where each outcome leads"),
-            ),
-          h.ol
-            .class("rsteps")
-            .attr("aria-label", "Steps")
-            .children(
-              draft.nodes.map((node, index) =>
-                h.li
-                  .key(`${index}/${node.id}`)
-                  .class("rstep")
-                  .children(
-                    h.span.class("muted num").children(String(index + 1)),
-                    h.span.class("strong").children(node.id),
-                    h.span.class("id").children(`${node.block} v${node.version}`),
-                    draft.finally.includes(node.id)
-                      ? h.span.class("muted").children("in Finally")
-                      : [
-                          h.span
-                            .key("on")
-                            .children(
-                              h.span.class("muted").children("goes on → "),
-                              goes(node.id, ["Succeeded", "Approved"], "ends as succeeded"),
-                            ),
-                          h.span
-                            .key("fails")
-                            .children(
-                              h.span.class("muted").children("fails → "),
-                              goes(node.id, ["Failed", "Denied"], "ends as failed · then Undo"),
-                            ),
-                        ],
-                  ),
+        h.div.class(`ep ${route.search.drawer === "checks" ? "" : "closed"}`).children(
+          h.div.class("scroll").children(
+            h.div
+              .class("group")
+              .children(
+                h.span.class("strong").children("Steps, as the document has them"),
+                h.span.class("muted hint").children(" each step, and where each outcome leads"),
               ),
-            ),
+            h.ol
+              .class("rsteps")
+              .attr("aria-label", "Steps")
+              .children(
+                draft.nodes.map((node, index) =>
+                  h.li
+                    .key(`${index}/${node.id}`)
+                    .class("rstep")
+                    .children(
+                      h.span.class("muted num").children(String(index + 1)),
+                      h.span.class("strong").children(node.id),
+                      h.span.class("id").children(`${node.block} v${node.version}`),
+                      draft.finally.includes(node.id)
+                        ? h.span.class("muted").children("in Finally")
+                        : [
+                            h.span
+                              .key("on")
+                              .children(
+                                h.span.class("muted").children("goes on → "),
+                                goes(node.id, ["Succeeded", "Approved"], "ends as succeeded"),
+                              ),
+                            h.span
+                              .key("fails")
+                              .children(
+                                h.span.class("muted").children("fails → "),
+                                goes(node.id, ["Failed", "Denied"], "ends as failed · then Undo"),
+                              ),
+                          ],
+                    ),
+                ),
+              ),
+          ),
+          // Its checks still run (design decision 47), so the drawer opens on them here too.
+          route.search.drawer === "checks"
+            ? ChecksDrawer(h, { checked, shown: model.shown, onSpine: false })
+            : null,
         ),
       );
     }
@@ -798,21 +1025,182 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
               : [],
           ),
     );
-    const layout = layoutOf(
-      draft,
-      blocks,
-      selected === undefined || takes.length === 0
-        ? undefined
-        : new Map([[selected.id, `Takes ${takes.join(" · ")}`]]),
-      "Edit",
-    );
+    // One path is lit at a time: a failing check's shortest (design decision 69), or the one
+    // chosen while the draft holds.
+    const failing =
+      checked._tag === "Fails" ? checked.rows.find((row) => row.key === model.shown) : undefined;
+    const valid = Result.getOrUndefined(result);
+    const choices = valid === undefined ? [] : choicesOf(valid);
+    const choice = choices.find((each) => each.key === model.choice);
+    const marks =
+      failing !== undefined
+        ? shownMarksOf(draft, failing.path)
+        : valid !== undefined && choice !== undefined
+          ? marksOf(valid, choice.shown, null)
+          : null;
+    const faults = faultNotesOf(checked);
+    // The cards at fault: a problem's, or the one a shown failing check names.
+    const culprits = new Set<string>([
+      ...faults.keys(),
+      ...(failing?.culprit === undefined ? [] : [failing.culprit]),
+    ]);
+    const notes = new Map<string, string>();
+    const note = (step: string, line: string) => {
+      if (line !== "") {
+        const had = notes.get(step);
+        notes.set(step, had === undefined ? line : `${had} · ${line}`);
+      }
+    };
+    for (const [step, line] of faults) {
+      note(step, line);
+    }
+    if (failing?.culprit !== undefined) {
+      note(failing.culprit, `breaks ${failing.rule}`);
+    }
+    for (const [step, mark] of marks?.cards ?? []) {
+      note(step, mark.note);
+    }
+    if (selected !== undefined && takes.length > 0) {
+      note(selected.id, `Takes ${takes.join(" · ")}`);
+    }
+    const layout = layoutOf(draft, blocks, notes, "Edit");
+    const values = route.search.lane === "values" ? valueColumnsOf(draft, shape) : undefined;
+
+    const pathBar =
+      failing !== undefined
+        ? h.div
+            .class("bar pathbar")
+            .attrs({ role: "status", "aria-label": "Path shown" })
+            .children(
+              h.span.class("strong").children("Showing a failing path"),
+              h.span.class("ellipsis").children(pathWords(failing.path)),
+              h.span.class("grow"),
+              h.button
+                .class("mini")
+                .attr("type", "button")
+                .on("click", RecipeEditorMessage.ClickedShowPath({ key: failing.key }))
+                .children("Stop showing"),
+            )
+        : valid === undefined
+          ? null
+          : h.div.class("bar pathbar").children(
+              h.span
+                .class("muted")
+                .attr(
+                  "title",
+                  "How many of the validator's paths each choice stands for. A choice is more than one path because an undo or a Finally step can fail, and a cancel can land before any step.",
+                )
+                .children(`Path · ${valid.paths.length} in all`),
+              h.div
+                .class("segs")
+                .attrs({ role: "group", "aria-label": "Path" })
+                .children(
+                  choices.map((each) =>
+                    h.button
+                      .key(each.key)
+                      .class("seg")
+                      .attrs({
+                        type: "button",
+                        "aria-pressed": each.key === choice?.key ? "true" : "false",
+                      })
+                      .on("click", RecipeEditorMessage.ClickedChoice({ key: each.key }))
+                      .children(
+                        each.label,
+                        " ",
+                        h.span.class("muted num regular").children(String(each.paths.length)),
+                      ),
+                  ),
+                ),
+              h.span.class("grow"),
+              choice === undefined
+                ? h.span.class("muted small").children("Choose a path to see where it leads.")
+                : (() => {
+                    const ends = endsOf(valid, choice);
+                    return h.span.class("row gap6 muted small pathends").children(
+                      "ends as",
+                      StateChip(h, ends.result),
+                      ends.others.map((other) =>
+                        h.span
+                          .key(other.result)
+                          .children(
+                            `· or ${stateLabel[other.result].toLowerCase()}${other.when === "" ? "" : `, ${other.when}`}: ${other.count} of these ${plural(ends.total, "path", "paths")}`,
+                          ),
+                      ),
+                    );
+                  })(),
+            );
     const adding = model.adding;
+
+    const tabs = h.div.class("tabs").children(
+      h.div
+        .class("row")
+        .attrs({ role: "tablist", "aria-label": "Editor views" })
+        .children(
+          (["steps", "details"] as const).map((each) =>
+            h.button
+              .key(each)
+              .class("tab")
+              .attrs({
+                role: "tab",
+                type: "button",
+                "aria-selected": tab === each ? "true" : "false",
+              })
+              .on("click", RecipeEditorMessage.ClickedTab({ tab: each }))
+              .children(each === "steps" ? "Steps" : "Details"),
+          ),
+        ),
+      h.span.class("grow"),
+      tab !== "steps"
+        ? null
+        : h.span
+            .class("segs")
+            .attrs({ role: "group", "aria-label": "Beside the steps" })
+            .children(
+              (["paths", "values"] as const).map((lane) =>
+                h.button
+                  .key(lane)
+                  .class("seg")
+                  .attrs({
+                    type: "button",
+                    "aria-pressed": (route.search.lane ?? "paths") === lane ? "true" : "false",
+                  })
+                  .on("click", RecipeEditorMessage.ClickedLane({ lane }))
+                  .children(lane === "paths" ? "Failure paths" : "Values"),
+              ),
+            ),
+    );
+
+    const drawer =
+      route.search.drawer === "checks"
+        ? ChecksDrawer(h, { checked, shown: model.shown, onSpine: true })
+        : selected === undefined
+          ? null
+          : StepEditor(h, { draft, blocks, shape, step: selected, model });
+
+    if (tab === "details") {
+      return h.section
+        .class("page editorpage")
+        .children(
+          bar,
+          title,
+          notice,
+          tabs,
+          h.div
+            .class(`ep ${route.search.drawer === "checks" ? "" : "closed"}`)
+            .children(
+              DetailsTab(h, { draft, blocks, model, checked, basedOn: initial.basedOn }),
+              route.search.drawer === "checks" ? drawer : null,
+            ),
+        );
+    }
 
     return h.section.class("page editorpage").children(
       bar,
       title,
       notice,
-      h.div.class(`ep ${selected === undefined ? "closed" : ""}`).children(
+      tabs,
+      pathBar,
+      h.div.class(`ep ${drawer === null ? "closed" : ""}`).children(
         h.section
           .attr("aria-label", "Steps")
           .class("col minh0")
@@ -827,7 +1215,9 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
             h.div.class("scroll spine-scroll").children(
               Spine(h, {
                 layout,
-                marks: null,
+                marks,
+                culprits,
+                values,
                 edit: {
                   shape,
                   selected: selected?.id ?? null,
@@ -861,9 +1251,7 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
               }),
             ),
           ),
-        selected === undefined
-          ? null
-          : StepEditor(h, { draft, blocks, shape, step: selected, model }),
+        drawer,
       ),
     );
   },

@@ -2665,3 +2665,116 @@ button.src:disabled {
   min-height: 32px;
   border-bottom: 1px solid var(--border);
 }
+
+/* ---- The editor's checks, values and Details (M4 Part E) -------------------------------- */
+
+/* The checks' button in the bar opens the drawer on them (design decision 69). */
+.checksbtn {
+  gap: 6px;
+}
+.checksbtn.bad {
+  color: var(--failed-text);
+}
+.checksdrawer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.checksdrawer .insp-body {
+  flex: 1 1 auto;
+}
+.insp-foot {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+/* One row of the drawer: its mark, what it says, and its button. */
+.prob {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 8px;
+  border-radius: 6px;
+}
+.prob.sel {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+/* The card a failing check is about. */
+.scard.culprit {
+  border-color: var(--failed-text);
+  border-style: dashed;
+}
+.scard.culprit .sx {
+  color: var(--failed-text);
+}
+
+/* The values lane: a column a value, in line with the cards (design decision 70). */
+.vhead,
+.vline,
+.vcell,
+.vkey {
+  position: absolute;
+}
+.vhead {
+  gap: 2px;
+  min-width: 0;
+}
+.vline {
+  width: 0;
+  border-left: 2px solid var(--accent);
+}
+.vline.dash {
+  border-left-style: dashed;
+}
+.vcell {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  color: var(--text);
+}
+.vcell.gives {
+  background: var(--accent);
+  color: var(--surface);
+}
+.vcell.dash {
+  border-style: dashed;
+}
+
+/* Details (the board "Details"). */
+.details {
+  padding: 16px 20px 32px;
+}
+.details-col {
+  max-width: 880px;
+}
+.gap24 {
+  gap: 24px;
+}
+.drows {
+  display: flex;
+  flex-direction: column;
+}
+.drow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.drow.dhead {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.drow.dcheck {
+  grid-template-columns: 18px minmax(140px, auto) minmax(0, 1fr) auto;
+}
+.newcheck {
+  padding: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+}
