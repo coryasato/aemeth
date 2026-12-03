@@ -35,6 +35,7 @@ const propsWith = (checked: ReadonlyArray<string>) => ({
   plan: [],
   marks: "Shown" as const,
   me: "cory@example.com",
+  layout: "Whole" as const,
 });
 const first = lists[0];
 const stacks = first === undefined ? [] : first.items.map((item) => checkKey(first, item));

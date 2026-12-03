@@ -145,6 +145,125 @@ describe("RunPage", () => {
       }),
   );
 
+  it.effect(
+    "pulls the run's panel over a gate by its grip, one press at a time, and opens another gate at rest",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loaded;
+        const gate = stepId("approve");
+        const other = stepId("approveAgain");
+        const height = () => (s.model.panel.gate === gate ? s.model.panel.height : "Resting");
+        assert.strictEqual(height(), "Resting");
+        // A drag follows the pointer that pressed, and snaps when that pointer lets go.
+        s.send(RunPageMessage.PressedGrip({ gate, pointerId: 1, y: 600 }));
+        s.send(RunPageMessage.MovedGrip({ pointerId: 1, y: 520 }));
+        s.send(RunPageMessage.MovedGrip({ pointerId: 2, y: 100 }));
+        assert.deepStrictEqual(s.model.grip, {
+          _tag: "Held",
+          gate,
+          pointerId: 1,
+          y: 600,
+          at: 520,
+          from: null,
+        });
+        // Another pointer's release is not this press's.
+        s.send(RunPageMessage.ReleasedGrip({ pointerId: 2, y: 100 }));
+        assert.strictEqual(height(), "Resting");
+        s.send(RunPageMessage.ReleasedGrip({ pointerId: 1, y: 520 }));
+        assert.strictEqual(height(), "Half");
+        assert.deepStrictEqual(s.model.grip, { _tag: "Free" });
+        // A release with nothing held moves nothing.
+        s.send(RunPageMessage.ReleasedGrip({ pointerId: 1, y: 0 }));
+        assert.strictEqual(height(), "Half");
+        // A press that hardly moves is no drag.
+        s.send(RunPageMessage.PressedGrip({ gate, pointerId: 1, y: 300 }));
+        s.send(RunPageMessage.ReleasedGrip({ pointerId: 1, y: 310 }));
+        assert.strictEqual(height(), "Half");
+        // A press the browser cancels moves nothing, wherever it says the pointer was.
+        s.send(RunPageMessage.PressedGrip({ gate, pointerId: 1, y: 600 }));
+        s.send(RunPageMessage.CancelledGrip({ pointerId: 1 }));
+        assert.deepStrictEqual(s.model.grip, { _tag: "Free" });
+        assert.strictEqual(height(), "Half");
+        s.send(RunPageMessage.PressedGripKey({ gate, key: "ArrowUp" }));
+        assert.strictEqual(height(), "Full");
+        s.send(RunPageMessage.ClickedPanelToggle({ gate }));
+        assert.strictEqual(height(), "Resting");
+        s.send(RunPageMessage.ClickedPanelToggle({ gate }));
+        assert.strictEqual(height(), "Full");
+        // However this gate closes, another one is pulled from rest.
+        s.send(RunPageMessage.PressedGripKey({ gate: other, key: "ArrowUp" }));
+        assert.deepStrictEqual(s.model.panel, { gate: other, height: "Half" });
+        // An answer lowers the panel and lets go of a press the gate's close cut short.
+        s.send(RunPageMessage.PressedGrip({ gate: other, pointerId: 3, y: 400 }));
+        const answer = run.events.at(-1);
+        assert.isDefined(answer);
+        s.send(RunPageMessage.AnsweredGate({ event: answer }));
+        assert.deepStrictEqual(s.model.panel, { gate: null, height: "Resting" });
+        assert.deepStrictEqual(s.model.grip, { _tag: "Free" });
+      }),
+  );
+
+  it.effect(
+    "once the page is measured, follows the pointer between the stops and snaps to the nearest",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loaded;
+        const gate = stepId("approve");
+        const measure = (panelTop: number) =>
+          s.send(
+            RunPageMessage.MeasuredPanel({
+              gate,
+              pageTop: 0,
+              pageWidth: 1440,
+              pageBottom: 900,
+              gateTop: 150,
+              panelTop,
+            }),
+          );
+        const height = () => (s.model.panel.gate === gate ? s.model.panel.height : "Resting");
+        measure(600);
+        // Pressed on the grip at rest: the panel's top is where it was measured.
+        s.send(RunPageMessage.PressedGrip({ gate, pointerId: 1, y: 610 }));
+        assert.deepInclude(s.model.grip, { from: 600 });
+        // While held, what the browser measures is the drag's, not a stop's.
+        measure(420);
+        assert.strictEqual(s.model.measured?.geometry.tops.Resting, 600);
+        // Let go 310 pixels up, the top is at 290: nearer raised (216) than half (405).
+        s.send(RunPageMessage.ReleasedGrip({ pointerId: 1, y: 300 }));
+        assert.strictEqual(height(), "Full");
+        // It slides to the stop, and what is measured on the way is no stop's.
+        assert.deepStrictEqual(s.model.grip, { _tag: "Settling", gate, top: 216 });
+        assert.deepStrictEqual(s.subscriptions.includes("settle"), true);
+        measure(260);
+        assert.strictEqual(s.model.measured?.geometry.tops.Full, null);
+        s.send(RunPageMessage.SettledGrip());
+        assert.deepStrictEqual(s.model.grip, { _tag: "Free" });
+        measure(214);
+        assert.strictEqual(s.model.measured?.geometry.tops.Full, 214);
+        // Dragged far below the bottom, it goes no lower than at rest.
+        s.send(RunPageMessage.PressedGrip({ gate, pointerId: 1, y: 220 }));
+        s.send(RunPageMessage.ReleasedGrip({ pointerId: 1, y: 2000 }));
+        assert.strictEqual(height(), "Resting");
+        s.send(RunPageMessage.SettledGrip());
+        // A window of another size has its stops measured again.
+        s.send(
+          RunPageMessage.MeasuredPanel({
+            gate,
+            pageTop: 0,
+            pageWidth: 1440,
+            pageBottom: 700,
+            gateTop: 150,
+            panelTop: 450,
+          }),
+        );
+        assert.deepStrictEqual(s.model.measured?.geometry.tops, {
+          Resting: 450,
+          Half: null,
+          Full: null,
+        });
+      }),
+  );
+
   it.effect("stops reading the clock once the run is over", () =>
     Effect.gen(function* () {
       const over = runPages(now).succeeded;

@@ -140,6 +140,55 @@ describe("a run's page, in the app", () => {
     },
   );
 
+  it.effect(
+    "pulls the run's panel up over the gate, and keeps Deny and Approve in view when it is raised",
+    () => {
+      const run = runs.waiting;
+      const state = engineWith(run);
+      const grip = HtmlLocator.role("separator", { name: "Resize the run's panel" });
+      const checkbox = HtmlLocator.role("checkbox", { name: /^stack-14/u });
+      return Effect.gen(function* () {
+        yield* TestClock.setTime(now);
+        const play = yield* HtmlPlay.make(App, props);
+        yield* play.expect(grip).toHaveAttribute("aria-valuenow", "0");
+        yield* play.expect(button("Expand")).toHaveAttribute("aria-expanded", "false");
+        yield* play.click(checkbox);
+        yield* play.click(HtmlLocator.role("checkbox", { name: /^stack-16/u }));
+        // The grip moves a stop for each arrow, as a window splitter does.
+        yield* play.keydown(grip, "ArrowUp");
+        yield* play.expect(grip).toHaveAttribute("aria-valuenow", "50");
+        yield* play.expect(Locator.className("pull-half")).toExist();
+        // At half the gate is whole: its lists scroll under the panel's edge.
+        yield* play.expect(checkbox).toExist();
+        yield* play.keydown(grip, "ArrowUp");
+        yield* play.expect(grip).toHaveAttribute("aria-valuenow", "100");
+        // Raised, the gate is one line: how much is checked, and the two buttons.
+        yield* play.expect(checkbox).toBeAbsent();
+        yield* play.expect(Locator.inside(gate, Locator.text("2 of 10 checked"))).toExist();
+        yield* play.expect(button("Deny")).toExist();
+        yield* play.click(button("Collapse"));
+        yield* play.expect(grip).toHaveAttribute("aria-valuenow", "0");
+        yield* play.expect(checkbox).toExist();
+        yield* play.click(button("Expand"));
+        yield* play.expect(button("Collapse")).toHaveAttribute("aria-expanded", "true");
+        yield* play.keydown(grip, "Home");
+        yield* play.expect(grip).toHaveAttribute("aria-valuenow", "0");
+        yield* play.keydown(grip, "End");
+        yield* play.expect(grip).toHaveAttribute("aria-valuenow", "100");
+        // What was checked before the panel was raised is what is approved from the line.
+        yield* play.click(button("Approve"));
+        yield* play.expect(HtmlLocator.role("alertdialog", { name: "Approve 2 items?" })).toExist();
+        yield* play.click(button("Approve, it cannot be undone"));
+        yield* play.expect(gate).toBeAbsent();
+        assert.lengthOf(state.posted, 1);
+        // With no gate open there is nothing to pull over, and the panel is back at rest.
+        yield* play.expect(grip).toBeAbsent();
+        yield* play.expect(button("Expand")).toBeAbsent();
+        yield* play.expect(Locator.className("pull-full")).toBeAbsent();
+      }).pipe(Effect.scoped, Effect.provide(appAt(run.runId, state)));
+    },
+  );
+
   it.effect("denies a gate after asking, and says what the engine refused when it refuses", () => {
     const run = runs.waiting;
     const state = engineWith(run);

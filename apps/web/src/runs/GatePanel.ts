@@ -106,6 +106,12 @@ const GatePanelProps = Schema.Struct({
   ifDenied: AnswerWords,
   /** Who is signed in, to say whose name goes into the log. */
   me: Schema.NullOr(Schema.String),
+  /**
+   * `Whole` shows the lists and what each answer does; `Line` is the gate as one line, with how
+   * much is checked and the two buttons, while the run's panel is raised over it (design
+   * decision 86).
+   */
+  layout: Schema.Literals(["Whole", "Line"]),
 });
 
 const filtered = (list: GateList, text: string) => {
@@ -273,172 +279,210 @@ export const GatePanelNoDeps = Html.component({
       ];
     };
 
+    const answers = () =>
+      h.div
+        .class("row wrap")
+        .on("pointerleave", GatePanelMessage.LeftAnswers())
+        .children(
+          h.button
+            .class("btn")
+            .attr("type", "button")
+            .on("click", GatePanelMessage.ClickedDeny())
+            .on("focus", GatePanelMessage.ConsideredDeny())
+            .on("blur", GatePanelMessage.LeftAnswers())
+            .on("pointerenter", GatePanelMessage.ConsideredDeny())
+            .children("Deny"),
+          h.button
+            .class("btn btn-primary")
+            .attr("type", "button")
+            .disabled(choosing && count === 0)
+            .on("click", GatePanelMessage.ClickedApprove())
+            .on("focus", GatePanelMessage.ConsideredApprove())
+            .on("blur", GatePanelMessage.LeftAnswers())
+            .on("pointerenter", GatePanelMessage.ConsideredApprove())
+            .children(h.span.class("btn-label").children("Approve")),
+        );
+    const line = props.layout === "Line";
+    const waiting = `Gate · ${props.step} · waiting for a person for ${props.waited}`;
+
     return h.section
-      .class("gatebox")
+      .class(line ? "gatebox line" : "gatebox")
       .attr("aria-label", "Approval")
       .children(
-        h.div.class("row wrap spread").children(
-          h.div
-            .class("col gap2")
-            .children(
-              h.span
-                .class("h2 ink-waiting")
-                .children(`Gate · ${props.step} · waiting for a person for ${props.waited}`),
-              h.span.class("title").children(props.title),
-            ),
-          h.div
-            .class("row wrap")
-            .on("pointerleave", GatePanelMessage.LeftAnswers())
-            .children(
-              h.button
-                .class("btn")
-                .attr("type", "button")
-                .on("click", GatePanelMessage.ClickedDeny())
-                .on("focus", GatePanelMessage.ConsideredDeny())
-                .on("blur", GatePanelMessage.LeftAnswers())
-                .on("pointerenter", GatePanelMessage.ConsideredDeny())
-                .children("Deny"),
-              h.button
-                .class("btn btn-primary")
-                .attr("type", "button")
-                .disabled(choosing && count === 0)
-                .on("click", GatePanelMessage.ClickedApprove())
-                .on("focus", GatePanelMessage.ConsideredApprove())
-                .on("blur", GatePanelMessage.LeftAnswers())
-                .on("pointerenter", GatePanelMessage.ConsideredApprove())
-                .children(h.span.class("btn-label").children("Approve")),
-            ),
-        ),
-        h.div.class(choosing ? "gate" : "gate one").children(
-          !choosing
-            ? null
-            : h.div.class("col gap6 minw0").children(
-                props.lists.flatMap((list) => {
-                  const text = model.filters[list.output] ?? "";
-                  const items = filtered(list, text);
-                  const checked = checkedOf(list, props.checked).length;
-                  const name = wordsOfName(list.input);
-                  const all = checked === list.items.length && list.items.length > 0;
-                  return [
-                    h.div
-                      .key(`${list.output}/head`)
-                      .class("row spread")
-                      .children(
-                        h.span
-                          .class("h2")
-                          .children(`${name} · ${checked} of ${list.items.length} checked`),
-                        h.span.class("row gap6").children(
-                          list.items.length <= 6
-                            ? null
-                            : h.input
-                                .class("input tiny")
-                                .attrs({
-                                  type: "search",
-                                  "aria-label": `Filter ${name}`,
-                                  placeholder: "Filter",
-                                })
-                                .value(text)
-                                .on("input", ({ value }) =>
-                                  GatePanelMessage.UpdatedFilter({
-                                    output: list.output,
-                                    text: value,
-                                  }),
-                                ),
-                          list.items.length === 0
-                            ? null
-                            : h.button
-                                .class("mini")
-                                .attr("type", "button")
-                                .on(
-                                  "click",
-                                  all
-                                    ? GatePanelMessage.ClickedCheckNone({ output: list.output })
-                                    : GatePanelMessage.ClickedCheckAll({ output: list.output }),
-                                )
-                                .children(all ? "Check none" : `Check all ${list.items.length}`),
-                        ),
-                      ),
-                    h.div
-                      .key(`${list.output}/list`)
-                      .class("checks")
-                      .attrs({ role: "group", "aria-label": name })
-                      .children(
-                        list.items.length === 0
-                          ? h.span.class("muted small check").children("Nothing was listed.")
-                          : items.length === 0
-                            ? h.span
-                                .class("muted small check")
-                                .children("Nothing matches the filter.")
-                            : null,
-                        items.map((item) => {
-                          const key = checkKey(list, item);
-                          const on = props.checked.includes(key);
-                          return h.label
-                            .key(key)
-                            .class("check")
-                            .children(
-                              h.input
-                                .attr("type", "checkbox")
-                                .checked(on)
-                                .on("change", ({ checked: now }) =>
-                                  GatePanelMessage.ToggledItem({ key, checked: now }),
-                                ),
-                              h.span.class("ellipsis").children(item.label),
-                              h.span.class("muted small hint").children(item.hint),
-                            );
-                        }),
-                      ),
-                  ];
-                }),
+        line
+          ? h.div.class("row spread").children(
+              h.span.class("row gap12 minw0").children(
+                // On a phone the line is short, and the wait is what it keeps.
                 h.span
-                  .class("muted small")
-                  .children("Each list scrolls to its end · nothing is checked until you check it"),
+                  .class("h2 ink-waiting ellipsis")
+                  .children(
+                    `Gate · ${props.step} · waiting `,
+                    h.span.class("not-phone").children("for a person for "),
+                    props.waited,
+                  ),
+                choosing
+                  ? h.span
+                      .class("muted small")
+                      .children(
+                        `${count} of ${props.lists.reduce((sum, list) => sum + list.items.length, 0)} checked`,
+                      )
+                  : null,
               ),
-          h.div.class("col gap12 minw0").children(
-            h.div.class("col gap4").children(
-              h.span.class("row gap6").children(
-                h.span.class("strong").children("If you approve"),
-                props.plan.length === 0
-                  ? null
-                  : h.button
-                      .class("mini")
-                      .attrs({ type: "button", "aria-expanded": model.plan ? "true" : "false" })
-                      .on("click", GatePanelMessage.ToggledPlan())
-                      .children(model.plan ? "Hide plan" : "Show plan"),
+              answers(),
+            )
+          : h.div
+              .class("row wrap spread")
+              .children(
+                h.div
+                  .class("col gap2")
+                  .children(
+                    h.span.class("h2 ink-waiting").children(waiting),
+                    h.span.class("title").children(props.title),
+                  ),
+                answers(),
               ),
-              props.ifApproved.lines.map((line) => Sentence(h, line)),
-              model.plan
-                ? h.div
-                    .class("col gatepl")
-                    .attr("aria-label", "What an approval starts")
-                    .attr("role", "list")
-                    .children(
-                      props.plan.map((line) =>
+        line
+          ? null
+          : h.div.class(choosing ? "gate" : "gate one").children(
+              !choosing
+                ? null
+                : h.div.class("col gap6 minw0").children(
+                    props.lists.flatMap((list) => {
+                      const text = model.filters[list.output] ?? "";
+                      const items = filtered(list, text);
+                      const checked = checkedOf(list, props.checked).length;
+                      const name = wordsOfName(list.input);
+                      const all = checked === list.items.length && list.items.length > 0;
+                      return [
                         h.div
-                          .key(line.key)
-                          .class("planline")
-                          .attr("role", "listitem")
+                          .key(`${list.output}/head`)
+                          .class("row spread")
                           .children(
-                            h.span.class("sym").attr("aria-hidden", "true").children(line.symbol),
                             h.span
-                              .class("wrap-anywhere")
-                              .children(line.says, ...line.marks.map((mark) => OwnMark(h, mark))),
-                            h.span.class("muted small").children(line.step),
+                              .class("h2")
+                              .children(`${name} · ${checked} of ${list.items.length} checked`),
+                            h.span.class("row gap6").children(
+                              list.items.length <= 6
+                                ? null
+                                : h.input
+                                    .class("input tiny")
+                                    .attrs({
+                                      type: "search",
+                                      "aria-label": `Filter ${name}`,
+                                      placeholder: "Filter",
+                                    })
+                                    .value(text)
+                                    .on("input", ({ value }) =>
+                                      GatePanelMessage.UpdatedFilter({
+                                        output: list.output,
+                                        text: value,
+                                      }),
+                                    ),
+                              list.items.length === 0
+                                ? null
+                                : h.button
+                                    .class("mini")
+                                    .attr("type", "button")
+                                    .on(
+                                      "click",
+                                      all
+                                        ? GatePanelMessage.ClickedCheckNone({ output: list.output })
+                                        : GatePanelMessage.ClickedCheckAll({ output: list.output }),
+                                    )
+                                    .children(
+                                      all ? "Check none" : `Check all ${list.items.length}`,
+                                    ),
+                            ),
                           ),
+                        h.div
+                          .key(`${list.output}/list`)
+                          .class("checks")
+                          .attrs({ role: "group", "aria-label": name })
+                          .children(
+                            list.items.length === 0
+                              ? h.span.class("muted small check").children("Nothing was listed.")
+                              : items.length === 0
+                                ? h.span
+                                    .class("muted small check")
+                                    .children("Nothing matches the filter.")
+                                : null,
+                            items.map((item) => {
+                              const key = checkKey(list, item);
+                              const on = props.checked.includes(key);
+                              return h.label
+                                .key(key)
+                                .class("check")
+                                .children(
+                                  h.input
+                                    .attr("type", "checkbox")
+                                    .checked(on)
+                                    .on("change", ({ checked: now }) =>
+                                      GatePanelMessage.ToggledItem({ key, checked: now }),
+                                    ),
+                                  h.span.class("ellipsis").children(item.label),
+                                  h.span.class("muted small hint").children(item.hint),
+                                );
+                            }),
+                          ),
+                      ];
+                    }),
+                    h.span
+                      .class("muted small")
+                      .children(
+                        "Each list scrolls to its end · nothing is checked until you check it",
                       ),
-                      props.marks === "NotKnown" ? OwnNotKnownNote(h) : null,
-                    )
-                : null,
-              props.ifApproved.choice
-                ? h.p.class("prose strong").children("Nothing you leave unchecked is touched.")
-                : null,
+                  ),
+              h.div.class("col gap12 minw0").children(
+                h.div.class("col gap4").children(
+                  h.span.class("row gap6").children(
+                    h.span.class("strong").children("If you approve"),
+                    props.plan.length === 0
+                      ? null
+                      : h.button
+                          .class("mini")
+                          .attrs({ type: "button", "aria-expanded": model.plan ? "true" : "false" })
+                          .on("click", GatePanelMessage.ToggledPlan())
+                          .children(model.plan ? "Hide plan" : "Show plan"),
+                  ),
+                  props.ifApproved.lines.map((line) => Sentence(h, line)),
+                  model.plan
+                    ? h.div
+                        .class("col gatepl")
+                        .attr("aria-label", "What an approval starts")
+                        .attr("role", "list")
+                        .children(
+                          props.plan.map((line) =>
+                            h.div
+                              .key(line.key)
+                              .class("planline")
+                              .attr("role", "listitem")
+                              .children(
+                                h.span
+                                  .class("sym")
+                                  .attr("aria-hidden", "true")
+                                  .children(line.symbol),
+                                h.span
+                                  .class("wrap-anywhere")
+                                  .children(
+                                    line.says,
+                                    ...line.marks.map((mark) => OwnMark(h, mark)),
+                                  ),
+                                h.span.class("muted small").children(line.step),
+                              ),
+                          ),
+                          props.marks === "NotKnown" ? OwnNotKnownNote(h) : null,
+                        )
+                    : null,
+                  props.ifApproved.choice
+                    ? h.p.class("prose strong").children("Nothing you leave unchecked is touched.")
+                    : null,
+                ),
+                h.div.class("col gap4").children(
+                  h.span.class("strong").children("If you deny"),
+                  props.ifDenied.lines.map((line) => Sentence(h, line)),
+                ),
+              ),
             ),
-            h.div.class("col gap4").children(
-              h.span.class("strong").children("If you deny"),
-              props.ifDenied.lines.map((line) => Sentence(h, line)),
-            ),
-          ),
-        ),
         ConfirmDialog(h, {
           open: stage._tag !== "Choosing",
           title:

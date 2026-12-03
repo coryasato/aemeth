@@ -1252,6 +1252,96 @@ select.input.tiny {
 .split.one {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/*
+ * A waiting run's panel can be pulled up over the gate (design decision 86): by its grip, which
+ * snaps to resting, half and full, or by "Expand" in its tabs bar. At half the gate keeps its
+ * header and its lists scroll under the panel's edge; raised, the gate is one line.
+ */
+/*
+ * Positioned, the panel is drawn over the gate; it makes no stacking context and no containing
+ * block, so the inspector's sheet on a phone stays fixed to the screen and over everything.
+ */
+.split.pullable {
+  grid-template-rows: auto minmax(0, 1fr);
+  position: relative;
+  background: var(--bg);
+  /* At rest it always shows its grip and tabs, as a sheet peeks: a tall gate scrolls above it. */
+  min-height: min(30%, 240px);
+  /* The gate keeps its own height first; the panel takes what is left. */
+  flex: 1 1 0;
+}
+.pullable-page .gatebox {
+  min-height: 0;
+}
+.pullable-page .gatebox > .gate {
+  min-height: 0;
+  overflow: auto;
+}
+.grip {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 18px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  border-bottom: 1px solid var(--border);
+}
+.grip-bar {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-muted);
+}
+.grip:hover .grip-bar,
+.grip:focus-visible .grip-bar {
+  background: var(--text);
+}
+.pull-half .split,
+.pull-full .split,
+.pull-drag.pull-lifted .split {
+  border-top-color: var(--border-strong);
+  box-shadow: 0 -12px 32px rgb(0 0 0 / 0.18);
+}
+/*
+ * At every height, and while held, the gate keeps the same 12 pixels above the panel and its own
+ * padding and border: it only gives up height, its lists scrolling, so nothing jumps between them.
+ */
+/* At half the panel takes 55% of the page, or more beside a gate too short to need it. */
+.pull-half .split {
+  flex: 1 0 55%;
+}
+/*
+ * Held, the panel is as tall as the pointer makes it, its bottom on the page's, and the gate
+ * gives it the room: nothing under the panel shows. Let go, it slides to its stop.
+ */
+.pull-drag .split {
+  flex: 0 0 var(--panel-height);
+}
+.pull-drag .gatebox {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.pull-drag.settling .split {
+  transition: flex-basis 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pull-drag.settling .split {
+    transition: none;
+  }
+}
+.gatebox.line {
+  padding: 8px 16px;
+}
+.gatebox.line > .row {
+  flex-wrap: nowrap;
+}
+.gatebox.line .small {
+  flex: none;
+  white-space: nowrap;
+}
 .split > * {
   min-width: 0;
   min-height: 0;
@@ -1687,6 +1777,10 @@ button.wf:focus-visible {
   .split,
   .gate {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* One column: the grip, then the run and the inspector sharing what is left. */
+  .split.pullable {
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   }
   .insp {
     border-left: 0;
@@ -2366,5 +2460,25 @@ button.wf:focus-visible {
   .inspwrap > .insp {
     border-left: 0;
     border-top: 0;
+  }
+  /* The run's panel pulled up is a bottom sheet (design decision 86), with a taller grip. Its
+     inspector is a sheet of its own here, so the grip and the run have the rows. */
+  .split.pullable {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .pull-half .split {
+    border-radius: 12px 12px 0 0;
+  }
+  .grip {
+    height: 24px;
+  }
+  .gatebox.line {
+    margin: 8px 8px 0;
+  }
+  .gatebox.line > .row {
+    flex-wrap: wrap;
+  }
+  .not-phone {
+    display: none;
   }
 }
