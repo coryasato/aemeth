@@ -32,7 +32,7 @@ Run from this folder. Alchemy runs under Bun.
 | `bunx alchemy deploy --stage <stage>` | Deploys the stage. This is also the out-of-band path of [decision 0008](../docs/decisions/0008-out-of-band-path.md) |
 | `bunx alchemy destroy --stage <stage>` | Destroys the stage and, except in `production`, its data |
 | `bunx alchemy logs --env-file ../.env --stage <stage>` | The Worker's recent log lines; a defect's cause is written there as text |
-| `bun run test:integration` (from the repository root) | Deploys `$ALCHEMY_TEST_STAGE`, or `test_$USER`, runs the suite and destroys the stage: about four minutes. `NO_DESTROY=1` keeps the stage |
+| `bun run test:integration` (from the repository root) | Deploys `$ALCHEMY_TEST_STAGE`, or `test_$USER`, runs the suite and destroys the stage: about fourteen minutes (817 to 833 s in M4 G1). `NO_DESTROY=1` keeps the stage |
 | `ALCHEMY_DEV=1 bun run test:integration` | The same suite on local emulators, in about 30 seconds. There is no Access and no deploy that kills a Durable Object locally, so the two tests of those are skipped. It still creates, and deletes, the real service token |
 
 Read from the environment when the stack is deployed, and not in the repository. A `.env` at the repository root holds them for `bun run test:integration`; the Alchemy commands, run from this folder, read it with `--env-file ../.env`:
