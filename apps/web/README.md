@@ -10,5 +10,6 @@ Laid out as Effect UI's guide says (`node_modules/@effect/ui/AGENTS.md`): `route
 |---|---|
 | `bun run build` | Builds the UI to `dist/ui`, and `dist/ui/files.json`, which the engine's Worker bundles and serves |
 | `bun run dev` | Vite's dev server, with Effect UI's DevTools and the workbench of cases at `/__workbench/` (each `*.cases.ts`). With `AEMETH_DEV_ENGINE=http://localhost:1337`, `/api` goes to the Worker `alchemy dev` runs (see [infra](../../infra/README.md)); without it the app says the engine did not answer, and the workbench's cases still work, on a fake engine |
+| `bun run dev:fake` | The whole app against the fake engine, with nothing deployed: every run and recipe the workbench draws, over two days and with a second page of older runs, on every page. Approvals, cancels and starts change only the fake engine's memory, and a reload starts it again. Its states are in `src/testing/fakeApp.ts`; an empty list, a refusal or a signed-out session stay in the workbench |
 
 The tests run with the workspace's `bun run test`, under this folder's `vitest.config.ts`.

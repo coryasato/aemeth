@@ -18,7 +18,8 @@
   },
   "scripts": {
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "dev:fake": "vite --mode fake"
   },
   "dependencies": {
     "@aemeth/core": "workspace:*",

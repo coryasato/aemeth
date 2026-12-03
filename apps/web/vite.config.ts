@@ -46,7 +46,8 @@ const filesForTheWorker = (): Plugin => ({
 //
 // `vite` (`bun run dev`) serves the app with Effect UI's DevTools and its workbench of cases at
 // `/__workbench/`, and passes `/api` to the engine at `AEMETH_DEV_ENGINE`, such as the Worker
-// that `alchemy dev` runs (M3 decision 19).
+// that `alchemy dev` runs (M3 decision 19). `vite --mode fake` (`bun run dev:fake`) serves the
+// whole app against the fake engine instead, with nothing deployed (`src/main.ts`).
 export default defineConfig({
   plugins: [
     filesForTheWorker(),
