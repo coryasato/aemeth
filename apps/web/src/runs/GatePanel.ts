@@ -2,7 +2,8 @@ import { RunEvent, RunId, StepId } from "@aemeth/core";
 import { ConfirmDialog } from "#components/ConfirmDialog";
 import { Sentence } from "#components/Sentence";
 import { AnswerWords } from "#domain/consequences";
-import { PlanLine } from "#domain/plan";
+import { MarkedPlanLine } from "#domain/own";
+import { OwnMark, OwnNotKnownNote } from "#components/OwnMark";
 import { approvedOutputs, checkedOf, checkKey, GateList, wordsOfName } from "#domain/gate";
 import { ApiRefusal } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
@@ -96,7 +97,12 @@ const GatePanelProps = Schema.Struct({
   checked: Schema.Array(Schema.String),
   ifApproved: AnswerWords,
   /** What an approval would start, as the plan of the rest of its path (design decision 40). */
-  plan: Schema.Array(PlanLine),
+  plan: Schema.Array(MarkedPlanLine),
+  /**
+   * Whether the plan's marks can be trusted: `NotKnown` when the engine did not say which
+   * resources are Aemeth's own, which the plan then says.
+   */
+  marks: Schema.Literals(["Shown", "NotKnown"]),
   ifDenied: AnswerWords,
   /** Who is signed in, to say whose name goes into the log. */
   me: Schema.NullOr(Schema.String),
@@ -421,10 +427,13 @@ export const GatePanelNoDeps = Html.component({
                           .attr("role", "listitem")
                           .children(
                             h.span.class("sym").attr("aria-hidden", "true").children(line.symbol),
-                            h.span.class("wrap-anywhere").children(line.says),
+                            h.span
+                              .class("wrap-anywhere")
+                              .children(line.says, ...line.marks.map((mark) => OwnMark(h, mark))),
                             h.span.class("muted small").children(line.step),
                           ),
                       ),
+                      props.marks === "NotKnown" ? OwnNotKnownNote(h) : null,
                     )
                 : null,
               props.ifApproved.choice

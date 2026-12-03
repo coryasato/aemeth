@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import type { DataType } from "./DataType";
-import { namesOf, own } from "./ids";
+import { namesOf, own, ResourceKind } from "./ids";
 
 /**
  * The written form of a value: what a run's inputs and a step's outputs hold, as JSON.
@@ -29,6 +29,16 @@ export const Value = Schema.Union([
   // Stryker disable next-line ObjectLiteral,StringLiteral: an identifier only names a Schema in JSON Schema, and no test reads this one.
   { identifier: "Value" },
 );
+
+/**
+ * The written form of a `Resource` value of any kind: `{ kind, id }`, its id not empty. Decoding
+ * leaves other fields out; `valueFits` holds a value to its own kind and to exactly these two.
+ */
+export const ResourceValue = Schema.Struct({
+  kind: ResourceKind,
+  id: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+});
+export type ResourceValue = typeof ResourceValue.Type;
 
 /**
  * The most items a `List` value holds: as many as a for-each can number, since an item's index

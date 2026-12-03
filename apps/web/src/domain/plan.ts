@@ -20,6 +20,11 @@ export const PlanLine = Schema.Struct({
   symbol: Schema.String,
   /** What it does it to: "read production", "create createTemp.database (temporary)". */
   says: Schema.String,
+  /**
+   * The recipe input whose value it does it to, an item of it included, so that a view that has
+   * the value can mark it as one of Aemeth's own; null for what the run makes or records.
+   */
+  input: Schema.NullOr(Schema.String),
 });
 export type PlanLine = typeof PlanLine.Type;
 
@@ -66,14 +71,18 @@ export const planOf = (view: PathView, from = 0): ReadonlyArray<PlanLine> => {
     ),
   );
   return view.entries.slice(from).flatMap(({ entry, block, touches, creates }, index) => {
-    const line = (op: Op, says: string, n: number): PlanLine => ({
-      key: `${from + index}/${op}/${n}`,
-      step: entry.step,
-      phase: entry.phase,
-      op,
-      symbol: opSymbol[op],
-      says: `${op} ${says}`,
-    });
+    const line = (op: Op, says: string, n: number, origin?: Origin): PlanLine => {
+      const root = origin === undefined ? undefined : rootOf(origin);
+      return {
+        key: `${from + index}/${op}/${n}`,
+        step: entry.step,
+        phase: entry.phase,
+        op,
+        symbol: opSymbol[op],
+        says: `${op} ${says}`,
+        input: root?._tag === "RecipeInput" ? root.name : null,
+      };
+    };
     const touched = (effect: keyof typeof opOf) =>
       touches.flatMap((touch, n) => {
         const name = touch.effect === effect ? nameOf(touch.origin) : undefined;
@@ -86,7 +95,7 @@ export const planOf = (view: PathView, from = 0): ReadonlyArray<PlanLine> => {
           }
           read.add(name);
         }
-        return [line(opOf[effect], name, n)];
+        return [line(opOf[effect], name, n, touch.origin)];
       });
     return [
       ...touched("Reads"),

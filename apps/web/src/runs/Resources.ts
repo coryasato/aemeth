@@ -1,8 +1,12 @@
 import { CopyButton } from "#components/Copy";
 import { Icon } from "#components/icons";
+import { OwnMark, OwnMarkLine, OwnNotKnown } from "#components/OwnMark";
+import { ownMarksOf, ownResourcesOf } from "#domain/own";
+import type { OwnKnown } from "#domain/own";
 import { opSymbol } from "#domain/resources";
 import type { Cell, Resource, Resources, Touched } from "#domain/resources";
 import type { Timeline, TimelineRow } from "#domain/timeline";
+import type { OwnResource } from "@aemeth/core";
 import type { Html } from "@effect/ui/html";
 import { lookOf } from "./Timeline";
 
@@ -38,9 +42,12 @@ export const ResourcesView = <M>(
     readonly resources: Resources;
     readonly selected: string | undefined;
     readonly select: (key: string) => M;
+    /** Aemeth's own resources, whose values carry the mark (design decision 80). */
+    readonly own: OwnKnown;
   },
 ) => {
   const { timeline, resources } = options;
+  const own = ownResourcesOf(options.own);
   const { columns } = resources;
   const attention = timeline.state._tag === "NeedsAttention";
   const grid = {
@@ -74,6 +81,7 @@ export const ResourcesView = <M>(
       .children(h.p.class("muted state-line").children("This run's path touches no resource."));
   }
   return h.div.class("scroll").children(
+    OwnNotKnown(h, options.own),
     h.div
       .class("res reshead")
       .style(grid)
@@ -94,6 +102,7 @@ export const ResourcesView = <M>(
               h.span
                 .class("muted small ellipsis")
                 .children([resource.from, resource.kind].filter((part) => part !== "").join(" · ")),
+              ownMarksOf(own, resource.value).map((mark) => OwnMark(h, mark)),
             ),
         ),
       ),
@@ -137,9 +146,14 @@ const lifetimeSays = {
 /** The selected resource, in the inspector's place: what touched it, and how to find it. */
 export const ResourceInspector = <M>(
   h: Html.H<M>,
-  options: { readonly resource: Resource; readonly copy: (text: string) => M },
+  options: {
+    readonly resource: Resource;
+    readonly copy: (text: string) => M;
+    readonly own: ReadonlyArray<OwnResource>;
+  },
 ) => {
   const { resource } = options;
+  const marks = ownMarksOf(options.own, resource.value);
   const found =
     resource.value === undefined
       ? undefined
@@ -151,32 +165,29 @@ export const ResourceInspector = <M>(
     .class("insp")
     .attr("aria-label", `Resource ${resource.label}`)
     .children(
-      h.div
-        .class("col gap6 insp-head")
-        .children(
-          h.div
-            .class("row wrap spread")
-            .children(
-              h.span.class("title").children(resource.label),
-              resource.leftOpen
-                ? h.span.class("chip c-failed").children(Icon(h, "attention"), "Left open")
-                : null,
-            ),
-          h.dl
-            .class("kv")
-            .children(
-              resource.kind === "" ? [] : [h.dt.children("Kind"), h.dd.children(resource.kind)],
-              resource.lifetime === undefined
-                ? [h.dt.children("From"), h.dd.children(resource.from)]
-                : [h.dt.children("Lifetime"), h.dd.children(lifetimeSays[resource.lifetime])],
-              created === undefined
-                ? []
-                : [h.dt.children("Created by"), h.dd.class("mono").children(created.step)],
-              resource.left === undefined
-                ? []
-                : [h.dt.children("Now"), h.dd.children(resource.left)],
-            ),
-        ),
+      h.div.class("col gap6 insp-head").children(
+        h.div
+          .class("row wrap spread")
+          .children(
+            h.span.class("title").children(resource.label),
+            resource.leftOpen
+              ? h.span.class("chip c-failed").children(Icon(h, "attention"), "Left open")
+              : null,
+          ),
+        marks.map((mark) => OwnMarkLine(h, mark)),
+        h.dl
+          .class("kv")
+          .children(
+            resource.kind === "" ? [] : [h.dt.children("Kind"), h.dd.children(resource.kind)],
+            resource.lifetime === undefined
+              ? [h.dt.children("From"), h.dd.children(resource.from)]
+              : [h.dt.children("Lifetime"), h.dd.children(lifetimeSays[resource.lifetime])],
+            created === undefined
+              ? []
+              : [h.dt.children("Created by"), h.dd.class("mono").children(created.step)],
+            resource.left === undefined ? [] : [h.dt.children("Now"), h.dd.children(resource.left)],
+          ),
+      ),
       h.div.class("scroll col insp-body").children(
         h.section.class("col gap6").children(
           h.h3.class("h2").children("In this run"),

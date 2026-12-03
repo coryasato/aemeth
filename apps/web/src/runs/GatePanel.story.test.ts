@@ -33,6 +33,7 @@ const propsWith = (checked: ReadonlyArray<string>) => ({
   ifApproved: approvalWords(valid, preview("Approved"), step, lists, checked),
   ifDenied: denialWords(preview("Denied")),
   plan: [],
+  marks: "Shown" as const,
   me: "cory@example.com",
 });
 const first = lists[0];

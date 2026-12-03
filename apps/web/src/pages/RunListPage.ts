@@ -5,11 +5,13 @@ import { ThemeButton } from "#components/ThemeButton";
 import { UpdatedAt } from "#components/UpdatedAt";
 import { foldRuns } from "#domain/fold";
 import type { Line } from "#domain/fold";
+import { ownKnownOf } from "#domain/own";
 import { refusalOf } from "#domain/refusal";
 import { nextTheme, Theme } from "#domain/theme";
 import { dayLabel } from "#domain/time";
 import { filterLabel, wordsOf } from "#domain/wording";
 import { CountRuns } from "#queries/CountRuns";
+import { GetMe } from "#queries/GetMe";
 import { GetRunEvents } from "#queries/GetRunEvents";
 import { GetRunRecipe } from "#queries/GetRunRecipe";
 import { ListAttention } from "#queries/ListAttention";
@@ -123,6 +125,8 @@ export const RunListPageNoDeps = Html.component({
       args: ({ props }) => ({ recipe: props.route.search.recipe }),
     },
     recipes: { query: ListRecipes, args: () => ({}) },
+    /** Aemeth's own resources, whose values carry the mark in the preview (design decision 80). */
+    me: { query: GetMe, args: () => ({}) },
     events: {
       query: GetRunEvents,
       // Another run's log under this run's header would say the wrong thing: none is shown
@@ -537,6 +541,7 @@ export const RunListPageNoDeps = Html.component({
                 title: titleOf(selectedRun),
                 events: h.queries.events,
                 recipe: h.queries.recipe,
+                own: ownKnownOf(h.queries.me),
                 now: pageAt ?? selectedRun.startedAt,
                 zone,
                 href: hrefOf(selectedRun),
@@ -606,6 +611,7 @@ export const RunListPage = RunListPageNoDeps.pipe(
       ListRecipes.layer,
       GetRunEvents.layer,
       GetRunRecipe.layer,
+      GetMe.layer,
     ),
   ),
 );

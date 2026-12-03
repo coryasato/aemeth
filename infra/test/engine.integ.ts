@@ -400,6 +400,16 @@ test(
     ]);
     const me = yield* Effect.flatMap(call("GET", "/api/me"), (answer) => read(Me, answer));
     expect(me.kind).toBe("ServiceToken");
+    // The engine names its stage's index, archive and Worker as Aemeth's own (M3 Part F4), with
+    // the stage's name; a stage that is thrown away names no other stage's.
+    const { indexId, archiveBucket, workerName } = yield* stack;
+    const stage = me.own[0]?.stage;
+    expect(me.own).toEqual([
+      { kind: "cloudflare.d1.database", id: indexId, stage },
+      { kind: "cloudflare.r2.bucket", id: archiveBucket, stage },
+      { kind: "cloudflare.worker", id: workerName, stage },
+    ]);
+    expect(stage).toMatch(/^(pr-|test_)/u);
     // The routes of M2 are under /api now, and nowhere else.
     const old = yield* call("GET", "/runs/00000000000000000000000000");
     expect(old.text).toBe(page.text);

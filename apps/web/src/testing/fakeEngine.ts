@@ -39,7 +39,7 @@ export type EngineState = {
 };
 
 export const engineState = (overrides: Partial<EngineState> = {}): EngineState => ({
-  me: { actor: "cory@example.com", kind: "Person" },
+  me: { actor: "cory@example.com", kind: "Person", own: [] },
   runs: [],
   attention: [],
   recipes: [],

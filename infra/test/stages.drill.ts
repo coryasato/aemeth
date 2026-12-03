@@ -1,5 +1,5 @@
 import type { RunEvent } from "@aemeth/core";
-import { EventsResponse, RunResponse, StartedResponse } from "@aemeth/core";
+import { EventsResponse, Me, RunResponse, StartedResponse } from "@aemeth/core";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { withProviders } from "@alchemy.run/test/Core";
 import * as Test from "@alchemy.run/test/Vitest";
@@ -226,6 +226,33 @@ test(
         false,
       ]);
     }
+  }),
+);
+
+/** A stage's index, archive and Worker, as its engine names them among Aemeth's own. */
+const named = (outputs: Outputs, stage: string) => [
+  { kind: "cloudflare.d1.database", id: outputs.indexId, stage },
+  { kind: "cloudflare.r2.bucket", id: outputs.archiveBucket, stage },
+  { kind: "cloudflare.worker", id: outputs.workerName, stage },
+];
+
+test(
+  "each stage names its own resources, and production names staging's too",
+  Effect.gen(function* () {
+    const stagingOutputs = yield* staging;
+    const productionOutputs = yield* production;
+    const onStaging = yield* Effect.flatMap(call(stagingOutputs, "GET", "/api/me"), (answer) =>
+      read(Me, answer),
+    );
+    const onProduction = yield* Effect.flatMap(
+      call(productionOutputs, "GET", "/api/me"),
+      (answer) => read(Me, answer),
+    );
+    expect(onStaging.own).toEqual(named(stagingOutputs, "staging"));
+    expect(onProduction.own).toEqual([
+      ...named(productionOutputs, "production"),
+      ...named(stagingOutputs, "staging"),
+    ]);
   }),
 );
 

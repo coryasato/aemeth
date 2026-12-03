@@ -27,9 +27,11 @@ describe("Api", () => {
   it.effect("reads an answer with core's Schema", () =>
     Effect.gen(function* () {
       const api = yield* Api;
-      assert.deepStrictEqual(yield* api.me, { actor: "ana@example.com", kind: "Person" });
+      assert.deepStrictEqual(yield* api.me, { actor: "ana@example.com", kind: "Person", own: [] });
     }).pipe(
-      Effect.provide(answering(() => Response.json({ actor: "ana@example.com", kind: "Person" }))),
+      Effect.provide(
+        answering(() => Response.json({ actor: "ana@example.com", kind: "Person", own: [] })),
+      ),
     ),
   );
 

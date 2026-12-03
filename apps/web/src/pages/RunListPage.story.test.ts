@@ -24,7 +24,8 @@ const loaded = Effect.gen(function* () {
   s.loaded("attention", { runs: attention, more: false, at: now })
     .loaded("runs", [{ runs: page, next: null, at: now }])
     .loaded("counts", { counts })
-    .loaded("recipes", { recipes });
+    .loaded("recipes", { recipes })
+    .loaded("me", { actor: "cory@example.com", kind: "Person", own: [] });
   return s;
 });
 
@@ -85,6 +86,7 @@ describe("RunListPage", () => {
         .loaded("runs", [{ runs: page.slice(0, 5), next: "5", at: now }])
         .loaded("counts", { counts })
         .loaded("recipes", { recipes })
+        .loaded("me", { actor: "cory@example.com", kind: "Person", own: [] })
         .send(RunListPageMessage.ClickedLoadOlder())
         .loadedMore("runs", { runs: page.slice(5), next: null, at: now });
     }),

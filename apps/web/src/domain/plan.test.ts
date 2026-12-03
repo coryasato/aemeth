@@ -103,6 +103,30 @@ describe("planOf", () => {
 });
 
 describe("factsOf", () => {
+  it("names the recipe input a line's value comes from, and none for what the run makes", () => {
+    const inputs = (id: string) => {
+      const view = allSucceed(validOf(id));
+      return (view === undefined ? [] : planOf(view)).map((line) => [line.says, line.input]);
+    };
+    expect(inputs("aemeth-restore-drill").filter(([, input]) => input !== null)).toEqual([
+      ["read production", "production"],
+      ["read archive", "archive"],
+    ]);
+    expect(inputs("aemeth-restore-drill").filter(([, input]) => input === null).length).toBe(5);
+    // What a gate approved comes from the run, not from an input, even when it was drawn from one.
+    expect(inputs("environment-cleanup")).toEqual([
+      ["read app", "app"],
+      ["destroy each of approve.approvedStacks", null],
+      ["destroy each of approve.approvedOrphans", null],
+      ["record the run, in Aemeth", null],
+    ]);
+    // An item of a list is its list's.
+    expect(inputs("secret-rotation").filter(([says]) => String(says).includes("each of"))).toEqual([
+      ["write each of consumers", "consumers"],
+      ["read each of consumers", "consumers"],
+    ]);
+  });
+
   it("says which inputs no path writes, and which steps wait for a person", () => {
     expect(factsOf(validOf("restore-drill"))).toEqual([
       "production is never written, on any of the 27 paths.",

@@ -4,7 +4,8 @@ import { Case } from "@effect/ui/testing";
 import { Layer, Schema } from "effect";
 import { AppRoute } from "../../routes";
 import { fakeEngine } from "../../testing/fakeEngine";
-import { engineWith, runPages } from "../../testing/runPages";
+import type { EngineState } from "../../testing/fakeEngine";
+import { engineWith, ownOf, runPages } from "../../testing/runPages";
 import type { RunFixture } from "../../testing/runPages";
 import { RunPage } from "./RunPage";
 
@@ -48,13 +49,13 @@ type View = "timeline" | "log" | "resources";
 /** The cases, with the runs started 4 minutes before `at`, drawn in `zone`. */
 export const runPageCases = (at: number, zone: string) => {
   const runs = runPages(at - 4 * 60_000);
-  const of = (run: RunFixture, view: View = "timeline") => {
+  const of = (run: RunFixture, view: View = "timeline", overrides: Partial<EngineState> = {}) => {
     const route = AppRoute.Run({ params: { runId: run.runId }, search: { view } });
     return {
       props: { route, timeZone: zone },
       layer: Layer.mergeAll(
         Router.memory({ routes: AppRoute, url: AppRoute.print(route) }),
-        fakeEngine(engineWith(run)),
+        fakeEngine(engineWith(run, overrides)),
       ),
     };
   };
@@ -74,6 +75,10 @@ export const runPageCases = (at: number, zone: string) => {
     failedUndoSkipped: of(runs.undoSkipped),
     asItsEventLog: of(runs.succeeded, "log"),
     byItsResources: of(runs.needsAttention, "resources"),
+    // Production's engine runs the drill of staging's index: its inputs carry the mark.
+    ofAemethsOwn: of(runs.ownDrill, "resources", {
+      me: { actor: "cory@example.com", kind: "Person", own: ownOf(runs.ownDrill, "staging") },
+    }),
   });
 };
 

@@ -5,6 +5,7 @@ import {
   CountsResponse,
   EventsResponse,
   Me,
+  OwnResource,
   RecipeResponse,
   RecipesResponse,
   RecipeWithBlocks,
@@ -17,6 +18,7 @@ import { Effect, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { api, Caller } from "./Api";
+import { Own } from "./services";
 import { failWith, finished, fitting, indexed, settle, waiting, withEngine } from "./testing/kit";
 import type { Kit } from "./testing/kit";
 
@@ -53,6 +55,7 @@ const call = (
     readonly as?: string | undefined;
     readonly body?: unknown;
     readonly text?: string;
+    readonly own?: ReadonlyArray<OwnResource>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -70,6 +73,7 @@ const call = (
         Caller,
         Caller.of({ identity: Effect.succeed(Option.fromUndefinedOr(options.as)) }),
       ),
+      Effect.provideService(Own, Own.of({ resources: options.own ?? [] })),
     );
     const web = HttpServerResponse.toWeb(response);
     const answer: Answer = {
@@ -331,10 +335,15 @@ describe("the API's routes for the screens", () => {
         const person = yield* call("GET", "/api/me", { as: ada });
         expect([person.status, yield* decode(Me, person.body)]).toEqual([
           200,
-          { actor: ada, kind: "Person" },
+          { actor: ada, kind: "Person", own: [] },
         ]);
-        const token = yield* call("GET", "/api/me", { as: ci });
-        expect(token.body).toEqual({ actor: ci, kind: "ServiceToken" });
+        // Aemeth's own resources, as the Worker names them, whoever asks.
+        const own = yield* decode(Schema.Array(OwnResource), [
+          { kind: "cloudflare.d1.database", id: "9d2b61f4", stage: "production" },
+          { kind: "cloudflare.r2.bucket", id: "aemeth-archive-staging", stage: "staging" },
+        ]);
+        const token = yield* call("GET", "/api/me", { as: ci, own });
+        expect(token.body).toEqual({ actor: ci, kind: "ServiceToken", own });
         // An identity the log could not name is refused whatever it asks.
         const blank = yield* call("GET", "/api/me", { as: " " });
         expect([blank.status, blank.body]).toEqual([403, { error: "ActorRefused" }]);

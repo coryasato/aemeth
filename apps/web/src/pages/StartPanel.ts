@@ -1,8 +1,10 @@
 import { InputProblems, RecipeId, RunId, Values } from "@aemeth/core";
 import type { DataType, RecipeResponse, RecipeSummary, Value } from "@aemeth/core";
 import { Icon } from "#components/icons";
+import { OwnMark, OwnMarkLine, OwnNotKnown } from "#components/OwnMark";
 import { fieldOf, hintOf, parseInput } from "#domain/inputs";
 import type { Parsed } from "#domain/inputs";
+import { markedPlanOf, ownKnownOf, ownMarksOf, ownResourcesOf } from "#domain/own";
 import { allSucceed, factsOf, planOf } from "#domain/plan";
 import { plural } from "#domain/preview";
 import { ApiRefusal, refusalOf } from "#domain/refusal";
@@ -11,6 +13,7 @@ import { RunsTag } from "#domain/tags";
 import { clock, dayLabel, dayOf } from "#domain/time";
 import { validOf } from "#domain/valid";
 import { wordsOf } from "#domain/wording";
+import { GetMe } from "#queries/GetMe";
 import { GetRecipe } from "#queries/GetRecipe";
 import { ReadRecipeList } from "#queries/ReadRecipeList";
 import { Api } from "#services/Api";
@@ -353,6 +356,8 @@ const StartFormNoDeps = Html.component({
   queries: {
     recipe: { query: GetRecipe, args: ({ props }) => ({ recipeId: props.recipeId }) },
     recipes: { query: ReadRecipeList, args: () => ({}) },
+    /** Aemeth's own resources, whose values carry the mark (design decision 80). */
+    me: { query: GetMe, args: () => ({}) },
   },
   restore: (model) => ({ ...model, stage: StartStage.Idle() }),
 }).make({
@@ -449,6 +454,14 @@ const StartFormNoDeps = Html.component({
     const blocked = blockedBy(answer);
     const fields = readInputs(recipe.inputs, model.texts);
     const plan = valid === undefined ? undefined : allSucceed(valid);
+    const ownKnown = ownKnownOf(h.queries.me);
+    const own = ownResourcesOf(ownKnown);
+    // The inputs that read as values, as typed so far: what the plan's marks are of.
+    const typed = Object.fromEntries(
+      fields.flatMap(([name, , parsed]) =>
+        parsed._tag === "Parsed" ? [[name, parsed.value]] : [],
+      ),
+    );
     const steps = valid === undefined ? [] : [...valid.resolved.main, ...valid.resolved.finally];
 
     const field = ([name, type, parsed]: readonly [string, DataType, Parsed]) => {
@@ -520,6 +533,9 @@ const StartFormNoDeps = Html.component({
           said === undefined
             ? null
             : h.span.class("small bad-text").attr("role", "alert").children(said),
+          ...(parsed._tag === "Parsed" ? ownMarksOf(own, parsed.value) : []).map((mark) =>
+            OwnMarkLine(h, mark),
+          ),
         );
     };
 
@@ -577,16 +593,21 @@ const StartFormNoDeps = Html.component({
                   h.span.children("This run will touch"),
                   h.span.class("hint").children("if every step succeeds"),
                 ),
-              ...planOf(plan).map((line) =>
+              ...markedPlanOf(planOf(plan), own, typed).map((line) =>
                 h.div
                   .key(line.key)
                   .class("planline")
                   .children(
                     h.span.class("sym").attr("aria-hidden", "true").children(line.symbol),
-                    h.span.class("wrap-anywhere").children(line.says),
+                    h.span
+                      .class("wrap-anywhere")
+                      .children(line.says, ...line.marks.map((mark) => OwnMark(h, mark))),
                     h.span.class("muted small").children(line.step),
                   ),
               ),
+              ownKnown._tag === "NotKnown"
+                ? h.div.class("startpanel-line").children(OwnNotKnown(h, ownKnown))
+                : null,
             ]),
         // What holds whatever happens, and the steps, need only the recipe to have passed.
         ...(valid === undefined
@@ -648,7 +669,7 @@ const StartFormNoDeps = Html.component({
 
 export const StartForm = StartFormNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(GetRecipe.layer, ReadRecipeList.layer, StartRun.layer).pipe(
+    Layer.mergeAll(GetRecipe.layer, ReadRecipeList.layer, GetMe.layer, StartRun.layer).pipe(
       Layer.provideMerge(Api.layer),
     ),
   ),

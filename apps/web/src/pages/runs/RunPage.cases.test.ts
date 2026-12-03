@@ -80,6 +80,12 @@ describe("a run's page, in each state", () => {
       yield* log.expect(Locator.text("RunSucceeded")).toExist();
       const resources = yield* HtmlPlay.fromCase(need(cases.byItsResources));
       yield* resources.expect(Locator.text("may still exist")).toExist();
+      yield* resources.expect(Locator.text("Aemeth · staging")).toBeAbsent();
+      // The drill of staging's index, run by production: its inputs carry the mark.
+      const own = yield* HtmlPlay.fromCase(need(cases.ofAemethsOwn));
+      yield* own
+        .expect(Locator.inside(Locator.className("reshead"), Locator.text("Aemeth · staging")))
+        .toExist();
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
 });

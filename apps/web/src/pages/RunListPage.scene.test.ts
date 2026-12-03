@@ -7,7 +7,8 @@ import { ApiRefused } from "#domain/refusal";
 import { refusal } from "#domain/wording";
 import { AppRoute } from "../routes";
 import { recipeWithBlocks } from "../testing/logs";
-import { runPages } from "../testing/runPages";
+import { ownNotKnownWords } from "#domain/own";
+import { ownOf, runPages } from "../testing/runPages";
 import { attention, failed, failedLog, now, page, recipes, twelve } from "../testing/runs";
 import { RunListPageNoDeps } from "./RunListPage";
 
@@ -28,6 +29,7 @@ const none = {
   Cancelled: 0,
   NeedsAttention: 0,
 };
+const me = { actor: "cory@example.com", kind: "Person" as const, own: [] };
 const needsYou = HtmlLocator.role("region", { name: "Needs you" });
 const drill = recipeWithBlocks("restore-drill");
 
@@ -39,6 +41,7 @@ describe("RunListPage's view", () => {
         .loaded("runs", [{ runs: [], next: null, at: now }])
         .loaded("counts", { counts: none })
         .loaded("recipes", { recipes })
+        .loaded("me", me)
         .expect(Locator.text("No run has started yet."))
         .toExist()
         .expect(needsYou)
@@ -63,6 +66,7 @@ describe("RunListPage's view", () => {
         .loadFailed("runs", new ApiRefused({ refusal: { error: "IndexUnavailable" } }))
         .loaded("counts", { counts: none })
         .loaded("recipes", { recipes })
+        .loaded("me", me)
         .expect(HtmlLocator.role("alert"))
         .toHaveText(`${refusal.IndexUnavailable.says}${refusal.IndexUnavailable.next}`);
     }),
@@ -75,6 +79,7 @@ describe("RunListPage's view", () => {
         .loaded("runs", [{ runs: page, next: null, at: now }])
         .loaded("counts", { counts })
         .loaded("recipes", { recipes })
+        .loaded("me", me)
         .expect(Locator.inside(needsYou, Locator.text("7 more are waiting for approval")))
         .toExist()
         .expect(Locator.inside(needsYou, Locator.text("Open")))
@@ -95,6 +100,7 @@ describe("RunListPage's view", () => {
         .loaded("runs", [{ runs: page, next: null, at: now }])
         .loaded("counts", { counts })
         .loaded("recipes", { recipes })
+        .loaded("me", me)
         .expect(Locator.text("3 succeeded"))
         .toExist()
         .expect(Locator.text("06:05 to 14:05"))
@@ -121,7 +127,8 @@ describe("RunListPage's keys and searches", () => {
       s.loaded("attention", { runs: attention, more: false, at: now })
         .loaded("runs", [{ runs: page, next: null, at: now }])
         .loaded("counts", { counts })
-        .loaded("recipes", { recipes });
+        .loaded("recipes", { recipes })
+        .loaded("me", me);
       return s;
     });
   const rows = HtmlLocator.role("group", { name: "Runs by day" });
@@ -139,7 +146,8 @@ describe("RunListPage's keys and searches", () => {
         .loaded("attention", { runs: attention, more: false, at: now })
         .loaded("runs", [{ runs: page, next: null, at: now }])
         .loaded("counts", { counts })
-        .loaded("recipes", { recipes });
+        .loaded("recipes", { recipes })
+        .loaded("me", me);
       assert.throws(
         () => start.keydown(HtmlLocator.role("button", { name: "All 13" }), "Enter"),
         /nothing handles "keydown"/u,
@@ -219,6 +227,7 @@ describe("RunListPage's keys and searches", () => {
         .loaded("runs", [{ runs: [summary], next: null, at: now }])
         .loaded("counts", { counts })
         .loaded("recipes", { recipes })
+        .loaded("me", me)
         .loaded("events", run.events)
         .loaded("recipe", run.recipe)
         .expect(Locator.inside(preview, Locator.text("What it touched")))
@@ -231,7 +240,74 @@ describe("RunListPage's keys and searches", () => {
         )
         .toExist()
         .expect(Locator.inside(preview, Locator.text("○ read · only read")))
-        .toExist();
+        .toExist()
+        .expect(Locator.inside(preview, Locator.text("Aemeth · staging")))
+        .toBeAbsent();
     }),
+  );
+
+  it.effect("marks what the selected run touched of Aemeth's own, with its stage", () =>
+    Effect.gen(function* () {
+      const run = runPages(now - 10 * 60_000).ownDrill;
+      const summary = run.summary;
+      if (summary === null) {
+        throw new Error("the drill of Aemeth's own index has a row");
+      }
+      const s = yield* HtmlScene.make(RunListPageNoDeps, {
+        route: AppRoute.Runs({ search: { run: run.runId } }),
+        timeZone: "UTC",
+        theme: "System" as const,
+        initialPreview: true,
+      });
+      const preview = HtmlLocator.role("complementary", { name: "The selected run" });
+      const mark = (stage: string) => Locator.inside(preview, Locator.text(`Aemeth · ${stage}`));
+      s.loaded("attention", { runs: [], more: false, at: now })
+        .loaded("runs", [{ runs: [summary], next: null, at: now }])
+        .loaded("counts", { counts })
+        .loaded("recipes", { recipes })
+        .loaded("me", { ...me, own: ownOf(run, "staging") })
+        .loaded("events", run.events)
+        .loaded("recipe", run.recipe)
+        .expect(Locator.inside(preview, Locator.text("What it touched")))
+        .toExist()
+        .expect(mark("staging"))
+        .toExist()
+        .expect(mark("production"))
+        .toBeAbsent()
+        .expect(Locator.inside(preview, Locator.text(ownNotKnownWords)))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect(
+    "says the marks are not known when the engine did not say whose resources are whose",
+    () =>
+      Effect.gen(function* () {
+        const run = runPages(now - 10 * 60_000).ownDrill;
+        const summary = run.summary;
+        if (summary === null) {
+          throw new Error("the drill of Aemeth's own index has a row");
+        }
+        const s = yield* HtmlScene.make(RunListPageNoDeps, {
+          route: AppRoute.Runs({ search: { run: run.runId } }),
+          timeZone: "UTC",
+          theme: "System" as const,
+          initialPreview: true,
+        });
+        const preview = HtmlLocator.role("complementary", { name: "The selected run" });
+        s.loaded("attention", { runs: [], more: false, at: now })
+          .loaded("runs", [{ runs: [summary], next: null, at: now }])
+          .loaded("counts", { counts })
+          .loaded("recipes", { recipes })
+          .loadFailed("me", new ApiRefused({ refusal: { error: "IndexUnavailable" } }))
+          .loaded("events", run.events)
+          .loaded("recipe", run.recipe)
+          .expect(Locator.inside(preview, Locator.text("What it touched")))
+          .toExist()
+          .expect(Locator.inside(preview, Locator.text(ownNotKnownWords)))
+          .toExist()
+          .expect(Locator.inside(preview, Locator.text("Aemeth · staging")))
+          .toBeAbsent();
+      }),
   );
 });

@@ -43,6 +43,9 @@ export default Alchemy.Stack(
       // `production`, and the archive bucket's name as its `archive` (M2 Part E).
       indexId: index.databaseId,
       archiveBucket: archive.bucketName,
+      // With the two above, what production's Worker reads of staging's outputs to name staging's
+      // resources, which the UI marks (M3 Part F4).
+      workerName: engine.workerName,
     };
   }),
 );

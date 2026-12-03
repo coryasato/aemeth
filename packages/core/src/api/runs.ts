@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { RecipeId, RunId } from "../ids";
 import { Actor, EpochMillis, RecipeRef, RunEvent, Seq } from "../run/RunEvent";
+import { ResourceValue } from "../Value";
 import { RunState } from "../run/RunState";
 
 // The engine's API as data (M3, "The API"): what each route under `/api` takes and answers with.
@@ -8,10 +9,31 @@ import { RunState } from "../run/RunState";
 // `identifier`: nothing generates a JSON Schema from these, and a name no test can see is a
 // mutant no test can kill.
 
-/** `GET /api/me`: who Access says the caller is. A service token's actor starts with `service:`. */
+/**
+ * What a stage of Aemeth may be named: lower case, as a DNS label is, and at most 63 characters,
+ * since every resource carries its stage in its name. The engine deploys only those of these it
+ * knows (`stageKind`): `production`, `staging`, `pr-<number>` and `test_<name>`.
+ */
+export const StageName = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^[a-z][a-z0-9_-]*$/u), Schema.isMaxLength(63)),
+);
+
+/**
+ * One of Aemeth's own resources (design decision 80): a resource value, `{ kind, id }` as a
+ * recipe input holds it, and the stage of Aemeth it belongs to, such as `staging`.
+ */
+export const OwnResource = Schema.Struct({ ...ResourceValue.fields, stage: StageName });
+export type OwnResource = typeof OwnResource.Type;
+
+/**
+ * `GET /api/me`: who Access says the caller is, and Aemeth's own resources as this engine knows
+ * them: its stage's, and on production staging's too, since production operates staging first
+ * (decision 0008). A service token's actor starts with `service:`.
+ */
 export const Me = Schema.Struct({
   actor: Actor,
   kind: Schema.Literals(["Person", "ServiceToken"]),
+  own: Schema.Array(OwnResource),
 });
 export type Me = typeof Me.Type;
 

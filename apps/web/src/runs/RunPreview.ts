@@ -1,5 +1,8 @@
 import type { RecipeWithBlocks, RunEvent, RunSummary } from "@aemeth/core";
 import { Icon } from "#components/icons";
+import { OwnMark, OwnNotKnown } from "#components/OwnMark";
+import { ownMarksOf, ownResourcesOf } from "#domain/own";
+import type { OwnKnown } from "#domain/own";
 import type { IconName } from "#components/icons";
 import { Actor, StateChip } from "#components/StateChip";
 import { previewOf } from "#domain/preview";
@@ -54,6 +57,8 @@ export const RunPreview = <M>(
     readonly zone: string;
     readonly href: string;
     readonly close: M;
+    /** Aemeth's own resources, whose values carry the mark (design decision 80). */
+    readonly own: OwnKnown;
   },
 ) => {
   const { run } = options;
@@ -141,9 +146,13 @@ export const RunPreview = <M>(
                           touched.flatMap((line) =>
                             Pair(h, line.label, [
                               h.span.class(line.open ? "ink-failed" : "").children(line.says),
+                              ...ownMarksOf(ownResourcesOf(options.own), line.value).map((mark) =>
+                                OwnMark(h, mark),
+                              ),
                             ]),
                           ),
                         ),
+                      OwnNotKnown(h, options.own),
                     ),
               preview.inputs.length === 0
                 ? null

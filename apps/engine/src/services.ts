@@ -1,6 +1,6 @@
 import type { Block, StepContext } from "@aemeth/blocks";
 import { D1Api, R2Api, RecordUnavailable, RunRecord, Secrets } from "@aemeth/blocks";
-import type { BlockId, BlockSpec, Version } from "@aemeth/core";
+import type { BlockId, BlockSpec, OwnResource, Version } from "@aemeth/core";
 import { Context, Duration, Effect, Layer } from "effect";
 import { RunIndex } from "./RunIndex";
 import { RunLog } from "./RunLog";
@@ -40,6 +40,14 @@ export class Recipes extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<unknown>>;
   }
 >()("@aemeth/engine/Recipes") {}
+
+/**
+ * Aemeth's own resources, as this engine knows them (M3 Part F4): its stage's index, archive and
+ * Worker, and on production staging's too. The UI marks a value that is one of them.
+ */
+export class Own extends Context.Service<Own, { readonly resources: ReadonlyArray<OwnResource> }>()(
+  "@aemeth/engine/Own",
+) {}
 
 /**
  * Every block declaration a page can show (M3 decision 15): the whole catalog of

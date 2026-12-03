@@ -7,6 +7,7 @@ import {
   InputProblems,
   ItemIndex,
   maxListLength,
+  ResourceValue,
   Value,
   valueFits,
 } from "./index";
@@ -235,5 +236,39 @@ describe("inputProblems", () => {
     ]) {
       expect(() => decode(wrong), wrong).toThrow();
     }
+  });
+});
+
+describe("ResourceValue", () => {
+  const reads = (json: Schema.Json): boolean =>
+    Result.isSuccess(Schema.decodeUnknownResult(ResourceValue)(json));
+
+  it("reads a resource value of any kind, as valueFits takes one of its own kind", () => {
+    const samples: ReadonlyArray<Schema.Json> = [
+      { kind: "cloudflare.d1.database", id: "9d2b" },
+      { kind: "cloudflare.r2.bucket", id: " " },
+      { kind: "cloudflare.d1.database", id: "" },
+      { kind: "cloudflare.d1.database" },
+      { id: "9d2b" },
+      { kind: "cloudflare.d1.database", id: 4 },
+      { kind: "database", id: "9d2b" },
+      "9d2b",
+      ["9d2b"],
+      null,
+    ];
+    for (const json of samples) {
+      const kind = typeof json === "object" && json !== null && "kind" in json ? json["kind"] : "";
+      const fits =
+        typeof kind === "string" &&
+        Result.isSuccess(Schema.decodeUnknownResult(DataType)({ _tag: "Resource", kind })) &&
+        valueFits(Schema.decodeUnknownSync(DataType)({ _tag: "Resource", kind }), json);
+      expect([json, reads(json)]).toEqual([json, fits]);
+    }
+  });
+
+  it("leaves out any other field, which valueFits refuses", () => {
+    expect(
+      Schema.decodeUnknownSync(ResourceValue)({ kind: "cloudflare.r2.bucket", id: "a", more: 1 }),
+    ).toEqual({ kind: "cloudflare.r2.bucket", id: "a" });
   });
 });

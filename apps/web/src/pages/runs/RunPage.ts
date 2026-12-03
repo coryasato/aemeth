@@ -1,8 +1,9 @@
-import { RunEvent, StepId } from "@aemeth/core";
+import { RunEvent, StepId, valuesOf } from "@aemeth/core";
 import type { RunResult, ValidRecipe } from "@aemeth/core";
 import { CopyText } from "#components/Copy";
 import { ThemeButton } from "#components/ThemeButton";
 import { planOf } from "#domain/plan";
+import { markedPlanOf, ownKnownOf, ownResourcesOf } from "#domain/own";
 import { approvalWords, cancelWords, denialWords, takes } from "#domain/consequences";
 import { stepOfEvent } from "#domain/eventLog";
 import { checkedOf, gateListsOf, wordsOfName } from "#domain/gate";
@@ -402,15 +403,22 @@ export const RunPageNoDeps = Html.component({
       gate === undefined || approved === undefined
         ? undefined
         : approvalWords(valid, approved, gate.step, gate.lists, checked);
+    // Aemeth's own resources, whose values carry the mark (design decision 80).
+    const ownKnown = ownKnownOf(h.queries.me);
+    const own = ownResourcesOf(ownKnown);
     // What an approval starts: the rest of the path it leads to, after the gate.
     const plan =
       gate === undefined || approved === undefined
         ? []
-        : planOf(
-            approved.view,
-            approved.view.entries.findIndex(
-              ({ entry }) => entry.phase === "Main" && entry.step === gate.step,
-            ) + 1,
+        : markedPlanOf(
+            planOf(
+              approved.view,
+              approved.view.entries.findIndex(
+                ({ entry }) => entry.phase === "Main" && entry.step === gate.step,
+              ) + 1,
+            ),
+            own,
+            valuesOf(log).inputs,
           );
     const otherwise: { readonly result: RunResult; readonly when: string } | null =
       considering === "Approve" &&
@@ -528,6 +536,7 @@ export const RunPageNoDeps = Html.component({
               checked: [...checked],
               ifApproved,
               plan,
+              marks: ownKnown._tag === "NotKnown" ? "NotKnown" : "Shown",
               ifDenied: denialWords(denied),
               me,
             },
@@ -588,6 +597,7 @@ export const RunPageNoDeps = Html.component({
                   resources,
                   selected: search.resource,
                   select: (key) => RunPageMessage.ClickedResource({ key }),
+                  own: ownKnown,
                 })
               : TimelineView(h, {
                   timeline: shown,
@@ -626,7 +636,7 @@ export const RunPageNoDeps = Html.component({
               .attr("href", AppRoute.Run.href({ params: { runId }, search: { view: search.view } }))
               .children("Close"),
             resource !== undefined
-              ? ResourceInspector(h, { resource, copy })
+              ? ResourceInspector(h, { resource, copy, own })
               : row === undefined
                 ? h.aside
                     .class("insp")

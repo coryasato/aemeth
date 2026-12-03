@@ -32,7 +32,7 @@ import { Engine } from "./Engine";
 import type { RunRow } from "./RunIndex";
 import { cursorOf, cursorText, IndexFailed, RunIndex, summaryOf } from "./RunIndex";
 import type { RunNotFound } from "./RunLog";
-import { Blocks, Catalog, Recipes } from "./services";
+import { Blocks, Catalog, Own, Recipes } from "./services";
 
 /**
  * Who is asking, as Cloudflare Access established it: a person's email, or `service:<client id>`
@@ -206,6 +206,7 @@ type Services =
   | Recipes
   | Blocks
   | Catalog
+  | Own
   | HttpServerRequest.HttpServerRequest;
 
 type Route = Effect.Effect<HttpServerResponse.HttpServerResponse, Refused, Services>;
@@ -387,9 +388,11 @@ const route = (method: string, segments: ReadonlyArray<string>, by: string): Rou
       if (method !== "GET") {
         return notFound;
       }
+      const own = yield* Own;
       return yield* reply(Me, {
         actor: by,
         kind: by.startsWith("service:") ? "ServiceToken" : "Person",
+        own: own.resources,
       });
     }
     if (collection === "recipes" && rest.length === 0 && method === "GET") {

@@ -12,7 +12,7 @@ import { RunPageMessage, RunPageNoDeps } from "./RunPage";
 const run = runPages(now).waiting;
 const route = AppRoute.Run({ params: { runId: run.runId }, search: { view: "timeline" } });
 const props = { route, timeZone: "UTC", theme: "System" as const };
-const me = { actor: "cory@example.com", kind: "Person" as const };
+const me = { actor: "cory@example.com", kind: "Person" as const, own: [] };
 
 /** The page with its queries answered: a run that waits at its gate. */
 const loaded = Effect.gen(function* () {

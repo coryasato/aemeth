@@ -2,7 +2,8 @@ import { Router } from "@effect/ui";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { OwnResource } from "@aemeth/core";
+import { Effect, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { App } from "../App";
 import { AppRoute } from "../routes";
@@ -45,7 +46,66 @@ const link = (name: string | RegExp) => HtmlLocator.role("link", { name });
 const panel = (name: string | RegExp) => HtmlLocator.role("dialog", { name });
 const field = (name: string) => HtmlLocator.role("textbox", { name });
 
+/** Production's engine names its own resources and staging's (decision 0008). */
+const own = Schema.decodeSync(Schema.Array(OwnResource))([
+  { kind: "cloudflare.d1.database", id: "4e1a-production", stage: "production" },
+  { kind: "cloudflare.r2.bucket", id: "aemeth-archive-production", stage: "production" },
+  { kind: "cloudflare.d1.database", id: "9d2b-staging", stage: "staging" },
+  { kind: "cloudflare.r2.bucket", id: "aemeth-archive-staging", stage: "staging" },
+]);
+
 describe("the start panel", () => {
+  it.effect(
+    "marks a typed id that is one of Aemeth's own with its stage, under the input and in the plan",
+    () => {
+      const state = engineWithRecipes(now, {
+        me: { actor: "cory@example.com", kind: "Person", own },
+      });
+      const app = appAt(["/recipes/aemeth-restore-drill?start=aemeth-restore-drill"], state);
+      return Effect.gen(function* () {
+        yield* TestClock.setTime(now);
+        const play = yield* HtmlPlay.make(App, props);
+        const form = panel("Start a run of Restore drill of Aemeth's own index");
+        yield* play.expect(form).toExist();
+        const inForm = (text: string) => Locator.inside(form, Locator.text(text));
+        yield* play.expect(inForm("Aemeth · staging")).toBeAbsent();
+
+        // The drill of staging's index, started on production: the board's "Aemeth's own
+        // resources carry the mark, with their stage".
+        yield* play.type(field("production"), "9d2b-staging");
+        yield* play.expect(inForm("staging's index of runs")).toExist();
+        yield* play.expect(inForm("Aemeth · staging")).toExist();
+        yield* play.expect(inForm("production's index of runs")).toBeAbsent();
+        // The plan's line that reads it carries the mark too.
+        const planMark = (stage: string) =>
+          Locator.inside(
+            form,
+            Locator.inside(Locator.className("planline"), Locator.text(`Aemeth · ${stage}`)),
+          );
+        yield* play.expect(planMark("staging")).toExist();
+
+        // An id pasted in capitals is still staging's index.
+        yield* play.type(field("production"), "9D2B-STAGING");
+        yield* play.expect(inForm("staging's index of runs")).toExist();
+        yield* play.type(field("archive"), "aemeth-archive-staging");
+        yield* play.expect(inForm("staging's archive of runs")).toExist();
+
+        // Production's own index is marked as production's; another id, and an id of the wrong
+        // kind, are not marked.
+        yield* play.type(field("production"), "4e1a-production");
+        yield* play.expect(inForm("production's index of runs")).toExist();
+        yield* play.expect(inForm("staging's index of runs")).toBeAbsent();
+        yield* play.expect(planMark("production")).toExist();
+        yield* play.type(field("production"), "aemeth-archive-staging");
+        yield* play.expect(inForm("production's index of runs")).toBeAbsent();
+        yield* play.expect(inForm("staging's archive of runs")).toExist();
+        yield* play.type(field("production"), "6b1f-42");
+        yield* play.expect(inForm("Aemeth · production")).toBeAbsent();
+        yield* play.expect(planMark("production")).toBeAbsent();
+      }).pipe(Effect.scoped, Effect.provide(app.layer));
+    },
+  );
+
   it.effect("starts a run from a recipe's page, on that recipe, and lands on the run", () => {
     const state = engineWithRecipes(now, { nextRunId: newRun, now });
     const app = appAt(["/recipes/restore-drill?start=restore-drill"], state);

@@ -154,8 +154,16 @@ const cases: ReadonlyArray<{
     name: "Me",
     schema: Me,
     documents: [
-      { actor: ada, kind: "Person" },
-      { actor: "service:8f2c.access", kind: "ServiceToken" },
+      { actor: ada, kind: "Person", own: [] },
+      {
+        actor: "service:8f2c.access",
+        kind: "ServiceToken",
+        own: [
+          { kind: "cloudflare.d1.database", id: "9d2b61f4-7c0a-4e15", stage: "production" },
+          { kind: "cloudflare.r2.bucket", id: "aemeth-staging-archive", stage: "staging" },
+          { kind: "cloudflare.worker", id: "aemeth-engine-test_ada", stage: "test_ada" },
+        ],
+      },
     ],
   },
   {
@@ -376,8 +384,28 @@ describe("the API's Schemas", () => {
   });
 
   it("who is asking is a person or a service token", () => {
-    expect(accepts(Me, { actor: ada, kind: "Robot" })).toBe(false);
-    expect(accepts(Me, { actor: " ", kind: "Person" })).toBe(false);
+    expect(accepts(Me, { actor: ada, kind: "Robot", own: [] })).toBe(false);
+    expect(accepts(Me, { actor: " ", kind: "Person", own: [] })).toBe(false);
+  });
+
+  it("names Aemeth's own resources by a resource's kind and id, and a stage's name", () => {
+    const index = { kind: "cloudflare.d1.database", id: "9d2b61f4", stage: "staging" };
+    const owning = (change: Document) => ({
+      actor: ada,
+      kind: "Person",
+      own: [{ ...index, ...change }],
+    });
+    expect(accepts(Me, owning({}))).toBe(true);
+    expect(accepts(Me, owning({ kind: "database" }))).toBe(false);
+    expect(accepts(Me, owning({ id: "" }))).toBe(false);
+    expect(accepts(Me, owning({ id: "x" }))).toBe(true);
+    expect(accepts(Me, owning({ stage: "pr-12" }))).toBe(true);
+    for (const stage of ["", "Staging", "1staging", "stag ing", "staging.", " staging"]) {
+      expect([stage, accepts(Me, owning({ stage }))]).toEqual([stage, false]);
+    }
+    expect(accepts(Me, owning({ stage: `s${"x".repeat(62)}` }))).toBe(true);
+    expect(accepts(Me, owning({ stage: `s${"x".repeat(63)}` }))).toBe(false);
+    expect(accepts(Me, { actor: ada, kind: "Person" })).toBe(false);
   });
 });
 

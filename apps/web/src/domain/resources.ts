@@ -316,6 +316,8 @@ export type TouchedLine = {
   readonly says: string;
   /** Whether it may have been left behind. */
   readonly open: boolean;
+  /** The value itself, once the log holds it, so that one of Aemeth's own can carry the mark. */
+  readonly value: Schema.Json | undefined;
 };
 
 /** What a run touched, a line a resource (design decision 62). */
@@ -339,5 +341,6 @@ export const touchedLines = (resources: Resources): ReadonlyArray<TouchedLine> =
       kind: resource.kind,
       says: resource.left === undefined ? did : `${did} · ${resource.left}`,
       open: resource.leftOpen,
+      value: resource.value,
     };
   });

@@ -1016,6 +1016,22 @@ a.btn-primary:hover {
   color: var(--text-muted);
   white-space: nowrap;
 }
+/* The "Aemeth" mark on one of Aemeth's own resources (design decision 80). */
+.badge.own-mark {
+  gap: 4px;
+  color: var(--text);
+  border-color: var(--brand);
+}
+.planline .own-mark,
+.kv dd .own-mark {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.own-line {
+  gap: 6px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
 .btn.tall {
   min-height: 44px;
 }

@@ -2,6 +2,8 @@ import { recipeFiles } from "@aemeth/recipes";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as AlchemyCloudflareCluster from "@effect/platform-cloudflare/AlchemyCloudflareCluster";
 import { ALCHEMY_DEV } from "alchemy";
+import * as Output from "alchemy/Output";
+import { Stack } from "alchemy/Stack";
 import { Build } from "alchemy/Command";
 import { RuntimeContext } from "alchemy/RuntimeContext";
 import { blockSpecs, drillBlocks } from "@aemeth/blocks";
@@ -27,6 +29,7 @@ import {
   BlockServices,
   Catalog,
   d1Offer,
+  Own,
   r2Offer,
   Recipes,
   runRecordOffer,
@@ -37,6 +40,17 @@ import type { WithHost } from "./records";
 import { archiveOn, indexOn } from "./records";
 import { ArchiveBucket, CiToken, currentStage, Index } from "./resources";
 import { layerRunLog, RunLogEntity, RunLogEntityLayer } from "./RunLogEntity";
+import { ownOf, ownVariables } from "./stages";
+
+/**
+ * What production reads of staging's outputs, to name staging's resources (M3 Part F4). A deploy
+ * of staging from before Part F4 has no `workerName`.
+ */
+type StagingOutputs = {
+  readonly indexId?: string;
+  readonly archiveBucket?: string;
+  readonly workerName?: string;
+};
 
 /**
  * What the Worker is deployed with, worked out for the stage (M2, "Deployment").
@@ -57,7 +71,8 @@ import { layerRunLog, RunLogEntity, RunLogEntityLayer } from "./RunLogEntity";
  *   it runs no drill: its blocks are refused the services and fail.
  */
 const props = Effect.gen(function* () {
-  const kept = (yield* currentStage) !== "ThrownAway";
+  const stage = yield* currentStage;
+  const kept = stage !== "ThrownAway";
   const dev = yield* ALCHEMY_DEV;
   // Alchemy works these props out again inside the deployed Worker, where the deploy's
   // environment is gone: there the Worker reads its own `AEMETH_ACCESS`, and the team is not asked.
@@ -99,6 +114,20 @@ const props = Effect.gen(function* () {
       lockfile: true,
     },
   });
+  // Aemeth's own resources, which the UI marks with their stage (M3 Part F4). Alchemy sets the
+  // stage and the Worker's own name. Production operates staging first (decision 0008), so it
+  // also names staging's, from the outputs of staging's last deploy: production cannot be
+  // deployed before staging has been.
+  const index = yield* Index;
+  const archive = yield* ArchiveBucket;
+  const staging =
+    stage === "Production"
+      ? yield* Output.stackRef<StagingOutputs>((yield* Stack).name, { stage: "staging" })
+      : undefined;
+  // Empty on every other stage, and for an output staging's last deploy did not have: an empty
+  // variable names nothing (`ownOf`).
+  const stagings = (pick: (outputs: StagingOutputs) => string | undefined) =>
+    staging === undefined ? "" : Output.map(staging, (outputs) => pick(outputs) ?? "");
   const plain = {
     AEMETH_FIXTURES: kept ? "off" : "on",
     AEMETH_BUILD: build,
@@ -106,6 +135,11 @@ const props = Effect.gen(function* () {
     // The UI's build, which the Worker's bundle imports (`@aemeth/web/files`). Naming its hash
     // here makes the build come first, and a new build a new deploy.
     AEMETH_UI: ui.hash.output,
+    [ownVariables.index]: index.databaseId,
+    [ownVariables.archive]: archive.bucketName,
+    [ownVariables.stagingIndex]: stagings((outputs) => outputs.indexId),
+    [ownVariables.stagingArchive]: stagings((outputs) => outputs.archiveBucket),
+    [ownVariables.stagingWorker]: stagings((outputs) => outputs.workerName),
   };
   const env = Option.match(d1Token, {
     onNone: () => plain,
@@ -281,6 +315,7 @@ export default class EngineWorker extends Cloudflare.Worker<EngineWorker>()(
         }),
       ),
       Layer.succeed(Catalog, Catalog.of({ specs: catalog })),
+      Layer.succeed(Own, Own.of({ resources: ownOf(textOf) })),
       Layer.succeed(Archive, archive),
       Layer.succeed(RunIndex, index),
       Layer.effect(BlockServices)(

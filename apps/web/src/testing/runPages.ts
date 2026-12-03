@@ -1,6 +1,6 @@
-import { replay } from "@aemeth/core";
+import { Inputs, OwnResource, replay, ResourceValue, valuesOf } from "@aemeth/core";
 import type { Path, RecipeWithBlocks, RunEvent, RunId, RunSummary } from "@aemeth/core";
-import { Result } from "effect";
+import { Option, Result, Schema } from "effect";
 import { engineState } from "./fakeEngine";
 import type { EngineState } from "./fakeEngine";
 import { asRun, ends, pathWhere, playPath, recipeWithBlocks, runIdOf, upTo, validOf } from "./logs";
@@ -59,6 +59,12 @@ const fixture = (
   };
   return { runId, events, recipe: recipeWithBlocks(recipeId), summary: row() };
 };
+
+/** The run as if it had been started with `inputs`. */
+const withInputs = (run: RunFixture, inputs: typeof Inputs.Type): RunFixture => ({
+  ...run,
+  events: run.events.map((event) => (event._tag === "RunStarted" ? { ...event, inputs } : event)),
+});
 
 const succeeds = (path: Path) => path.result === "Succeeded";
 const started =
@@ -136,6 +142,18 @@ export const runPages = (at: number) => {
         ends(path, "Main", "check50", "Failed") && ends(path, "Main", "rollBack", "Succeeded"),
       started("rollBack"),
     ),
+    /**
+     * The drill of Aemeth's own index, given staging's index and archive as the board draws them
+     * (`ownOf`). The scripted player names every resource `id-1`, which would make the temporary
+     * database staging's index too.
+     */
+    ownDrill: withInputs(
+      fixture("aemeth-restore-drill", "own0st", at, succeeds),
+      Schema.decodeSync(Inputs)({
+        production: { kind: "cloudflare.d1.database", id: "9d2b61f4-7c0a-4e15-b8d3-52a1e6f09c7b" },
+        archive: { kind: "cloudflare.r2.bucket", id: "aemeth-staging-archive" },
+      }),
+    ),
     /** Failed, with nothing undone: the recipe's failure path put things right. */
     undoSkipped: fixture(
       "gradual-release",
@@ -148,6 +166,20 @@ export const runPages = (at: number) => {
     ),
   } satisfies Record<string, RunFixture>;
 };
+
+const decodeOwn = Schema.decodeUnknownOption(OwnResource);
+const decodeResource = Schema.decodeUnknownOption(ResourceValue);
+
+/**
+ * The run's resource inputs as Aemeth's own of `stage`, as an engine would name them: the drill of
+ * staging's index, started on production, carries "Aemeth · staging" (design decision 80).
+ */
+export const ownOf = (run: RunFixture, stage: string): ReadonlyArray<OwnResource> =>
+  Object.values(valuesOf(run.events).inputs).flatMap((value) =>
+    Option.toArray(
+      Option.flatMap(decodeResource(value), (resource) => decodeOwn({ ...resource, stage })),
+    ),
+  );
 
 /** A fake engine that holds one run, and lists it where the index would. */
 export const engineWith = (run: RunFixture, overrides: Partial<EngineState> = {}): EngineState =>

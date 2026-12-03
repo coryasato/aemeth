@@ -2,7 +2,7 @@
 
 The Alchemy stack that declares everything Aemeth deploys. That is the engine: the Worker, the four Durable Object classes of its cluster, the D1 index with its migrations, the R2 archive, and the Cloudflare Access application in front, with the service token CI calls it by. Since M3 Part C the Worker also serves the web app: a `Command.Build` of `apps/web` gives it its static assets, so a deploy builds the UI it ships. A stage that is thrown away also has the seeded sample database the restore drill runs on in the integration suite (`apps/engine/sample`).
 
-- `alchemy.run.ts`: the stack. The Worker and the resources it binds are declared beside the engine's code, in [`apps/engine/src/cloudflare`](../apps/engine/src/cloudflare); the stack puts them together and returns the Worker's URL, the service token, and the index's id and the archive bucket's name, which the drill of Aemeth's own index is given to drill the stage.
+- `alchemy.run.ts`: the stack. The Worker and the resources it binds are declared beside the engine's code, in [`apps/engine/src/cloudflare`](../apps/engine/src/cloudflare); the stack puts them together and returns the Worker's URL, the service token, and the index's id, the archive bucket's name and the Worker's name. The drill of Aemeth's own index is given the first two to drill the stage; production's Worker reads all three of staging's (below).
 - `test/engine.integ.ts`: the integration suite. It deploys the stack to a stage, drives the deployed engine over HTTP, and destroys the stage.
 - `vitest.integration.config.ts`: the Vitest project of that suite. It is not part of `bun run test`.
 
@@ -17,6 +17,8 @@ One stack, three kinds of stage. Every resource carries its stage in its name.
 | `pr-<number>`, `test_<name>` | Thrown away after a pull request or a test run | at once | destroyed | yes |
 
 A deploy to a stage with any other name is refused: a slip such as `prod` is not a stage.
+
+**Production is deployed after staging.** Each stage's engine names its own index, archive and Worker, which the UI marks "Aemeth · <stage>" wherever a resource is shown; production names staging's too, since it operates staging first (M3 Part F4). A deploy of production reads them from the outputs of staging's last deploy, and fails if staging has never been deployed. `bun run drill:stages` deploys them in that order. Production knows staging's names as of its own last deploy: **after staging is destroyed and deployed again, deploy production again**, or it marks staging's old index and archive and not the new ones (M3 gap 21).
 
 The fixtures are two fake blocks, a recipe of them (`test-gated`), the restore drill held at a gate (`test-drill`) and routes under `/test`, which let the integration suite take a run through a gate, a deploy and a kill, read what the engine keeps outside a run's log, set a fault on a drill, and plant an archive object that does not replay to its row. They are in [`apps/engine/src/cloudflare/fixtures.ts`](../apps/engine/src/cloudflare/fixtures.ts).
 
