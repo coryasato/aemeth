@@ -1,5 +1,6 @@
 import type { ListShape, Outcome, StepId } from "@aemeth/core";
 import { itemsOf } from "#domain/editor";
+import type { ChangeMark } from "#domain/changes";
 import type { ListKey } from "#domain/editor";
 import { touchesOf } from "#domain/spine";
 import type { PathMarks } from "#domain/spine";
@@ -99,9 +100,14 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
     readonly culprits?: ReadonlySet<string> | undefined;
     /** The values lane in place of nothing: a column a value, in line with the cards (design decision 70). */
     readonly values?: ReadonlyArray<ValueColumn> | undefined;
+    /**
+     * What changed since the published version, while it is shown (design decision 71): a step
+     * added or changed is marked, and every other card is quieter.
+     */
+    readonly changes?: ReadonlyMap<StepId, ChangeMark> | undefined;
   },
 ) => {
-  const { layout, marks, edit, culprits, values } = options;
+  const { layout, marks, edit, culprits, values, changes } = options;
   const taken = (key: string): string =>
     marks === null ? "" : marks.ways.has(key) ? "lit" : "dim";
 
@@ -137,13 +143,22 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
     const selected = edit?.selected === card.step;
     const gate = card.block?.kind === "Gate";
     const ways = layout.ways.filter((way) => way.from === card.step);
+    const change = changes?.get(card.step);
+    const changeClass =
+      changes === undefined
+        ? ""
+        : change === undefined
+          ? "same"
+          : change._tag === "Added"
+            ? "added"
+            : "changed";
     const li =
       sortable === undefined
         ? h.li.key(card.step)
         : sortable.item({ element: h.li, id: card.step });
     return li
       .class(
-        `scard ${gate ? "gate" : ""} ${card.use.forEach === undefined ? "" : "each"} ${mark === undefined ? "" : stateClass[mark.state]} ${selected ? "sel" : ""} ${edit?.makers.has(card.step) === true ? "maker" : ""} ${culprits?.has(card.step) === true ? "culprit" : ""} ${edit === undefined ? "" : `editable ${card.place === "Lane" ? "in-lane" : ""}`}`,
+        `scard ${gate ? "gate" : ""} ${card.use.forEach === undefined ? "" : "each"} ${mark === undefined ? "" : stateClass[mark.state]} ${selected ? "sel" : ""} ${edit?.makers.has(card.step) === true ? "maker" : ""} ${culprits?.has(card.step) === true ? "culprit" : ""} ${changeClass} ${edit === undefined ? "" : `editable ${card.place === "Lane" ? "in-lane" : card.place === "Finally" ? "in-finally" : ""}`}`,
       )
       .attr("aria-current", mark?.state === "Reached" ? "step" : selected ? "true" : undefined)
       .style(at(card))
@@ -174,6 +189,11 @@ export const Spine = <M, P extends View.Children<M> = readonly []>(
                         .attr("type", "button")
                         .on("click", edit.select(card.step))
                         .children(card.step),
+                  change === undefined
+                    ? null
+                    : change._tag === "Added"
+                      ? h.span.class("badge").children("added")
+                      : h.span.class("badge").attr("title", change.says).children("changed"),
                   gate ? h.span.class("badge").children("gate") : null,
                   card.use.forEach === undefined
                     ? null

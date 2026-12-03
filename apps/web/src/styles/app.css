@@ -1948,6 +1948,14 @@ button.wf:focus-visible {
 .scard.same > * {
   opacity: 0.6;
 }
+/* The change marks (design decision 71): a step added is dashed, a step changed outlined. */
+.scard.added {
+  border-style: dashed;
+  border-color: var(--text);
+}
+.scard.changed {
+  border-color: var(--text);
+}
 .scard.dim > * {
   opacity: 0.45;
 }
@@ -2491,6 +2499,42 @@ button.wf:focus-visible {
   min-width: 0;
   min-height: 0;
 }
+/* A recipe's versions, on its page's rail: the one shown is marked. */
+.versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* What changed since the published version, under the tabs (the board "changes"). */
+.changesline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  flex: none;
+}
+.changesline .changeline {
+  display: inline-flex;
+  gap: 6px;
+  min-height: 0;
+  padding: 0;
+}
+.publishdrawer .insp-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
 .editor-notice {
   display: flex;
   flex-direction: column;
@@ -2777,4 +2821,121 @@ button.src:disabled {
   padding: 10px;
   border: 1px dashed var(--border-strong);
   border-radius: 6px;
+}
+
+/*
+ * The editor on a phone (M4 decision 16; the board "a phone"): the spine is one column, the
+ * cards in the order they are read, each failure path a named group under the main path, and
+ * the drawer a sheet over the bottom of the screen. A card is moved by its grip's keys.
+ */
+@media (max-width: 600px) {
+  .editorpage .bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .editorpage .bar .crumbs {
+    flex-basis: 100%;
+  }
+  .editorpage .changesline .changeline {
+    flex-basis: 100%;
+  }
+  .spine-scroll:has(.spine.editing) {
+    overflow-x: hidden;
+  }
+  .spine.editing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: auto !important;
+    height: auto !important;
+    padding: 8px 12px 96px;
+  }
+  .spine.editing > .spine-lines,
+  .spine.editing > .way-label,
+  .spine.editing > .sterm,
+  .spine.editing > .shead,
+  .spine.editing > .vcol,
+  .spine.editing > .vkey {
+    display: none;
+  }
+  .spine.editing .spine-steps {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+  .spine.editing .spine-steps::before {
+    content: attr(aria-label);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .spine.editing .spine-steps[aria-label="Steps"]::before {
+    content: "Main path";
+  }
+  .spine.editing .scard {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+    height: auto !important;
+    padding-bottom: 6px;
+  }
+  .spine.editing .scard-main {
+    height: auto !important;
+    min-height: 44px;
+  }
+  .spine.editing .scard:not(.in-finally) + .scard.in-finally {
+    margin-top: 22px;
+  }
+  .spine.editing .scard:not(.in-finally) + .scard.in-finally::before {
+    content: "Finally · always runs, after any ending";
+    position: absolute;
+    top: -20px;
+    left: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .spine.editing .sadd,
+  .spine.editing .sadding {
+    position: static;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+  }
+  /* The path chooser and the values lane are the wide screen's (the board "a phone" has neither). */
+  .editorpage [aria-label="Beside the steps"],
+  .editorpage .pathbar {
+    display: none;
+  }
+  /* Details is one column: each input and check a block of its own. */
+  .details {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .drow,
+  .drow.dcheck {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .drow.dhead {
+    display: none;
+  }
+  /* The step editor, the checks and publishing: a sheet over the bottom of the screen. */
+  .editorpage .ep > .insp {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    max-height: 85vh;
+    overflow: auto;
+    border-left: 0;
+    border-top: 1px solid var(--border-strong);
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.25);
+  }
 }

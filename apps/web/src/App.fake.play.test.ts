@@ -77,12 +77,13 @@ describe("the app against the fake engine", () => {
     },
   );
 
-  it.effect("mounts at the recipes: all seven files, three ready to run", () => {
+  it.effect("mounts at the recipes: the seven files and six drafts, three ready to run", () => {
     const state = fakeAppState(now);
     return Effect.gen(function* () {
       yield* TestClock.setTime(now);
       const play = yield* HtmlPlay.make(App, props);
-      yield* play.expect(Locator.text("7 recipes, as deployed with the engine")).toExist();
+      // The seven files, four of them with a draft, and six recipes that are only a draft.
+      yield* play.expect(Locator.text("13 recipes · 10 with a draft")).toExist();
       const ready = HtmlLocator.role("region", { name: "Ready to run" });
       yield* play.expect(Locator.inside(ready, link(/^Start a run of/u))).toHaveCount(3);
     }).pipe(Effect.scoped, Effect.provide(appAt("/recipes", state)));

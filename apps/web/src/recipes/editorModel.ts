@@ -1,4 +1,13 @@
-import { Actor, EpochMillis, Name, Recipe, Revision, StepId, StepPlace } from "@aemeth/core";
+import {
+  Actor,
+  EpochMillis,
+  Name,
+  Recipe,
+  Revision,
+  StepId,
+  StepPlace,
+  Version,
+} from "@aemeth/core";
 import { CheckFieldName, DeclarableRule, DetailsField } from "#domain/details";
 import { ApiRefusal } from "#domain/refusal";
 import { Theme } from "#domain/theme";
@@ -57,6 +66,29 @@ export const Leaving = UiSchema.TaggedEnum({
 });
 
 /**
+ * Whether the person is publishing or discarding the draft. Outside `Editing` the draft is not
+ * edited: the publish drawer shows what will be published, and nothing changes under it. The
+ * drawer opens only over a draft that holds and is saved (decision 0013), which is why it is the
+ * Model's and not the address's.
+ */
+export const Finish = UiSchema.TaggedEnum({
+  Editing: {},
+  /** The publish drawer is open, waiting for "Publish" or "Go back". */
+  ConfirmingPublish: {},
+  /** The publish is in flight. */
+  Publishing: {},
+  /** The engine did not publish it: the drawer stays open and says why. */
+  PublishFailed: { refusal: ApiRefusal },
+  /** The dialog that asks whether to throw the draft away is open. */
+  ConfirmingDiscard: {},
+  Discarding: {},
+  DiscardFailed: { refusal: ApiRefusal },
+  /** Published or discarded: the editor is on its way out, and nothing is edited or saved. */
+  Done: {},
+});
+export type Finish = typeof Finish.Type;
+
+/**
  * Text a person wrote in a field of Details that is not yet a value the draft can hold: an empty
  * title, an input's name that is taken. Each field keeps its own, whatever is edited elsewhere.
  */
@@ -98,6 +130,7 @@ export const RecipeEditorModel = Schema.Struct({
   choice: Schema.NullOr(Schema.String),
   fieldProblems: Schema.Array(FieldProblem),
   newCheck: Schema.NullOr(NewCheck),
+  finish: Finish,
 });
 export type RecipeEditorModel = typeof RecipeEditorModel.Type;
 
@@ -167,6 +200,21 @@ export const RecipeEditorMessage = UiSchema.TaggedEnum({
   ClickedLeaveUnsaved: {},
   ClickedStay: {},
   ClickedTheme: {},
+  // Publishing and discarding
+  /** "N changes since vN": the marks on the cards and the line of changes, shown or put away. */
+  ClickedChanges: {},
+  /** "Publish vN" in the bar: opens the publish drawer, if the draft holds and is saved. */
+  ClickedPublish: {},
+  /** "Publish vN" in the drawer. */
+  ClickedConfirmPublish: {},
+  /** "Go back" in the drawer, or in the dialog that asks about a discard. */
+  ClickedGoBack: {},
+  SucceededPublish: { version: Version },
+  FailedPublish: { refusal: ApiRefusal },
+  ClickedDiscard: {},
+  ClickedConfirmDiscard: {},
+  SucceededDiscard: {},
+  FailedDiscard: { refusal: ApiRefusal },
 });
 export type RecipeEditorMessage = typeof RecipeEditorMessage.Type;
 

@@ -1,4 +1,4 @@
-import { IndexedState, RecipeId, RunId, StepId } from "@aemeth/core";
+import { IndexedState, RecipeId, RunId, StepId, Version } from "@aemeth/core";
 import { Route } from "@effect/ui";
 import { Effect, Schema } from "effect";
 
@@ -15,8 +15,12 @@ export const RunView = Schema.Literals(["timeline", "log", "resources"]);
 /** The editor's two tabs. */
 const EditorTab = Schema.Literals(["steps", "details"]);
 
-/** What the editor's drawer shows. With a step selected and none named, the step. */
-const EditorDrawer = Schema.Literals(["step", "checks", "changes", "publish"]);
+/**
+ * What the editor's drawer shows. With a step selected and none named, the step. The publish
+ * drawer is the editor's Model and not the address's, so that no link opens it over a draft
+ * that does not hold (M4 decision 59).
+ */
+const EditorDrawer = Schema.Literals(["step", "checks"]);
 
 /** The app's routes. Pages build links from these; only `App` navigates with them. */
 export const AppRoute = Route.union({
@@ -48,7 +52,14 @@ export const AppRoute = Route.union({
   }),
   /** The recipe list, with the recipe selected for the preview (design decisions 46 and 62). */
   Recipes: Route.make("/recipes", { search: { recipe: Schema.optional(RecipeId), start } }),
-  Recipe: Route.make("/recipes/:recipeId", { params: { recipeId: RecipeId }, search: { start } }),
+  /** A recipe's page: its latest version, or with `version` an earlier one, read-only. */
+  Recipe: Route.make("/recipes/:recipeId", {
+    params: { recipeId: RecipeId },
+    search: {
+      version: Schema.optional(Schema.FiniteFromString.pipe(Schema.decodeTo(Version))),
+      start,
+    },
+  }),
   /**
    * A recipe's draft in the editor (M4, "The web app"): its tab, the step selected, and what the
    * drawer beside the spine shows, so that a link opens the same state.
@@ -61,6 +72,8 @@ export const AppRoute = Route.union({
       drawer: Schema.optional(EditorDrawer),
       /** What the lane beside the steps shows: failure paths, or with "values" the values (design decision 70). */
       lane: Schema.optional(Schema.Literal("values")),
+      /** With "changes", what changed since the version the draft is based on is marked on the cards. */
+      marks: Schema.optional(Schema.Literal("changes")),
       start,
     },
   }),

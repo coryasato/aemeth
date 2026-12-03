@@ -1,6 +1,6 @@
 import { ReadRecipes } from "#domain/lists";
 import { ApiRefused } from "#domain/refusal";
-import { RunsTag } from "#domain/tags";
+import { RecipesTag, RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
 import { Query } from "@effect/ui";
 import { Clock, Effect } from "effect";
@@ -15,7 +15,7 @@ export class ReadRecipeList extends Query.Service<ReadRecipeList>()("recipes/Rea
   error: ApiRefused,
   staleTime: "5 seconds",
   refetchInterval: "5 seconds",
-  tags: [RunsTag],
+  tags: [RunsTag, RecipesTag],
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {

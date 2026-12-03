@@ -200,7 +200,7 @@ export const wordsOf = (refused: ApiRefusal): Words => {
         says: `${base.says} ${runRefused[refused.reason]}`,
         next:
           refused.reason === "VersionChanged"
-            ? `Reload to see version ${refused.latest}, the one a run now starts on.`
+            ? `Version ${refused.latest} is the one a run now starts on, and is shown now: look at it again, then start.`
             : base.next,
       };
     case "AcknowledgmentRefused":

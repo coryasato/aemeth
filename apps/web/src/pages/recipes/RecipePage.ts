@@ -1,3 +1,4 @@
+import { RecipeId } from "@aemeth/core";
 import type { RecipeResponse, ValidRecipe } from "@aemeth/core";
 import { Icon } from "#components/icons";
 import { dayAndTime, RunMarks, tallyOf } from "#components/RunMarks";
@@ -6,7 +7,9 @@ import { Spine } from "#components/Spine";
 import { StateChip } from "#components/StateChip";
 import { ThemeButton } from "#components/ThemeButton";
 import { plural } from "#domain/preview";
-import { refusalOf } from "#domain/refusal";
+import { ApiRefusal, refusalOf } from "#domain/refusal";
+import type { ApiRefused } from "#domain/refusal";
+import { RecipesTag } from "#domain/tags";
 import { kindOf } from "#domain/resources";
 import { checksOf, choicesOf, endsOf, marksOf } from "#domain/spine";
 import type { Choice } from "#domain/spine";
@@ -16,21 +19,28 @@ import { stateLabel, wordsOf } from "#domain/wording";
 import { GetRecipe } from "#queries/GetRecipe";
 import { ListRecipeRuns } from "#queries/ListRecipeRuns";
 import { GetRecipeSummary } from "#queries/GetRecipeSummary";
+import { GetRecipeVersion } from "#queries/GetRecipeVersion";
+import { ListVersions } from "#queries/ListVersions";
 import { Api } from "#services/Api";
 import { layoutOf } from "@aemeth/spine";
-import { Component, Head, UiSchema } from "@effect/ui";
+import { Command, Component, Head, Router, UiSchema } from "@effect/ui";
 import { Html, HtmlSubscription } from "@effect/ui/html";
-import { Layer, Option, Result, Schema } from "effect";
+import { Effect, Layer, Option, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { AppRoute } from "../../routes";
 
 const RecipeRoute = AppRoute.subset(["Recipe"]);
+type RecipeRoute = typeof RecipeRoute.Type;
 
 const RecipePageMessage = UiSchema.TaggedEnum({
   ClickedChoice: { key: Schema.String },
   /** The step to stand at on the chosen path, asked for by a button or a key; none leaves it. */
   RequestedStep: { at: Schema.NullOr(Schema.Finite) },
   ClickedTheme: {},
+  /** "Edit" on a recipe that has no draft: a draft is made from its latest version. */
+  ClickedEdit: {},
+  SucceededBeginDraft: {},
+  FailedBeginDraft: { refusal: ApiRefusal },
 });
 
 const RecipePageEvents = UiSchema.TaggedEnum({
@@ -43,8 +53,48 @@ const RecipePageModel = Schema.Struct({
   choice: Schema.NullOr(Schema.String),
   /** The step reached on it while it is stepped through, as a place in the path's entries. */
   at: Schema.NullOr(Schema.Finite),
+  /** "Edit" while its draft is being made, or why it was not. */
+  editing: Schema.Union([
+    Schema.Literal("No"),
+    Schema.Literal("Making"),
+    Schema.Struct({ refused: ApiRefusal }),
+  ]),
 });
 type RecipePageModel = typeof RecipePageModel.Type;
+
+/**
+ * Makes a draft from the recipe's latest version (M4, "The API": "Edit"). One made already, by
+ * someone else since the page was read, is opened all the same.
+ */
+class BeginDraft extends Command.Service<BeginDraft>()("recipes/BeginDraft", {
+  args: { recipeId: RecipeId },
+  success: RecipePageMessage,
+  invalidates: () => [RecipesTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api;
+      return ({ recipeId }) =>
+        api.begin(recipeId).pipe(
+          Effect.match({
+            onSuccess: () => RecipePageMessage.SucceededBeginDraft(),
+            onFailure: (error) =>
+              error.refusal.error === "DraftExists"
+                ? RecipePageMessage.SucceededBeginDraft()
+                : RecipePageMessage.FailedBeginDraft({ refusal: error.refusal }),
+          }),
+        );
+    }),
+  );
+}
+
+type Shown = AsyncResult.AsyncResult<RecipeResponse, ApiRefused>;
+
+/** The version the page shows: the one in the address, or the latest. */
+const shownOf = (
+  queries: { readonly recipe: Shown; readonly earlier: Shown },
+  route: RecipeRoute,
+): Shown => (route.search.version === undefined ? queries.recipe : queries.earlier);
 
 /** The path being shown: the validated recipe, its choices, the one chosen and where on it. */
 type Walk = {
@@ -91,13 +141,27 @@ const RecipePageNoDeps = Html.component({
     timeZone: Schema.String,
     theme: Theme,
     /** A seed for the workbench's cases: the path chosen, and the step reached on it. */
-    initialPath: Schema.optional(RecipePageModel),
+    initialPath: Schema.optional(
+      Schema.Struct({ choice: RecipePageModel.fields.choice, at: RecipePageModel.fields.at }),
+    ),
   }),
   model: RecipePageModel,
   message: RecipePageMessage,
   events: RecipePageEvents,
   queries: {
     recipe: { query: GetRecipe, args: ({ props }) => ({ recipeId: props.route.params.recipeId }) },
+    /** An earlier version, read-only, when the address names one (M4 decision 14). */
+    earlier: {
+      query: GetRecipeVersion,
+      args: ({ props }) =>
+        props.route.search.version === undefined
+          ? undefined
+          : { recipeId: props.route.params.recipeId, version: props.route.search.version },
+    },
+    versions: {
+      query: ListVersions,
+      args: ({ props }) => ({ recipeId: props.route.params.recipeId }),
+    },
     summary: {
       query: GetRecipeSummary,
       args: ({ props }) => ({ recipeId: props.route.params.recipeId }),
@@ -108,7 +172,7 @@ const RecipePageNoDeps = Html.component({
     },
   },
 }).make({
-  init: ($) => $.props.initialPath ?? { choice: null, at: null },
+  init: ($) => ({ ...($.props.initialPath ?? { choice: null, at: null }), editing: "No" as const }),
   update: {
     // Choosing the path that is shown puts it away. Another path is stepped from its start.
     ClickedChoice: ($, { key }) =>
@@ -117,13 +181,30 @@ const RecipePageNoDeps = Html.component({
         at: (at) => (at === null || $.model.choice === key ? null : 0),
       }),
     RequestedStep: ($, { at }) => $.evolve({ at }),
+    ClickedEdit: ($) =>
+      $.model.editing === "Making"
+        ? $.model
+        : $.evolve({ editing: "Making" }).run(
+            BeginDraft.make({ recipeId: $.props.route.params.recipeId }),
+          ),
+    SucceededBeginDraft: ($) =>
+      $.evolve({ editing: "No" }).run(
+        Router.push(
+          AppRoute,
+          AppRoute.RecipeEdit({ params: $.props.route.params, search: { tab: "steps" } }),
+        ).pipe(Command.asNoop),
+      ),
+    FailedBeginDraft: ($, { refusal }) => $.evolve({ editing: { refused: refusal } }),
     ClickedTheme: ($) =>
       $.emit(RecipePageEvents.RequestedTheme({ theme: nextTheme($.props.theme) })),
   },
   subscriptions: ($) => {
     // While a path is stepped through, the arrows step and Escape leaves, from anywhere on the
     // page unless a control already took the key (design decision 82).
-    const walk = walkOf(Option.getOrUndefined(AsyncResult.value($.queries.recipe)), $.model);
+    const walk = walkOf(
+      Option.getOrUndefined(AsyncResult.value(shownOf($.queries, $.props.route))),
+      $.model,
+    );
     const at = walk?.at ?? null;
     // While the start panel is open over the page, its keys are the panel's.
     return at === null || walk === undefined || $.props.route.search.start !== undefined
@@ -155,6 +236,24 @@ const RecipePageNoDeps = Html.component({
   view: (h, model) => {
     const { route, timeZone: zone } = h.props;
     const { recipeId } = route.params;
+    const summary = Option.getOrUndefined(AsyncResult.value(h.queries.summary)) ?? undefined;
+    // "Edit the draft" when the recipe has one, "Edit" when it has none (design decision 67).
+    const editButton =
+      summary?._tag === "PublishedWithDraft"
+        ? h.a
+            .class("btn")
+            .attr("href", AppRoute.RecipeEdit.href({ params: { recipeId } }))
+            .attr(
+              "title",
+              `${summary.draft.basedOn === null ? "A draft" : `A draft made from v${summary.draft.basedOn}`}, saved by ${summary.draft.savedBy}`,
+            )
+            .children("Edit the draft")
+        : h.button
+            .class("btn")
+            .attr("type", "button")
+            .disabled(model.editing === "Making")
+            .on("click", RecipePageMessage.ClickedEdit())
+            .children(model.editing === "Making" ? "Making a draft…" : "Edit");
     const bar = h.div
       .class("bar")
       .children(
@@ -167,10 +266,13 @@ const RecipePageNoDeps = Html.component({
             h.span.class("id ellipsis").children(recipeId),
           ),
         h.span.class("grow"),
+        editButton,
         ThemeButton(h, h.props.theme, RecipePageMessage.ClickedTheme()),
       );
 
-    const read = h.queries.recipe;
+    const read: AsyncResult.AsyncResult<RecipeResponse, ApiRefused> = shownOf(h.queries, route);
+    const latest = Option.getOrUndefined(AsyncResult.value(h.queries.recipe))?.recipe.version;
+    const versions = Option.getOrUndefined(AsyncResult.value(h.queries.versions))?.versions ?? [];
     const answer = Option.getOrUndefined(AsyncResult.value(read));
     if (answer === undefined) {
       const refused = AsyncResult.isFailure(read) ? refusalOf(read.cause) : null;
@@ -301,7 +403,6 @@ const RecipePageNoDeps = Html.component({
                   ),
           );
 
-    const summary = Option.getOrUndefined(AsyncResult.value(h.queries.summary)) ?? undefined;
     const page = Option.getOrUndefined(AsyncResult.value(h.queries.runs));
     const tally = page === undefined ? "" : tallyOf(page.runs);
     const checks = checksOf(recipe);
@@ -366,18 +467,51 @@ const RecipePageNoDeps = Html.component({
                   ]),
                 ),
         ),
-        h.section.children(
-          h.h2.class("h2").children("Version"),
-          h.dl
-            .class("kv")
-            .children(
-              h.dt.children(`v${recipe.version}`),
-              h.dd.children(
-                runnable
-                  ? "the version new runs use"
-                  : "cannot be run yet: a block it names has no code",
-              ),
+        h.section.attr("aria-label", "Versions").children(
+          h.h2.class("h2").children(versions.length > 1 ? "Versions" : "Version"),
+          h.ol.class("versions").children(
+            (versions.length === 0
+              ? [{ version: recipe.version, publishedBy: "", publishedAt: 0 }]
+              : versions
+            ).map((each) =>
+              h.li
+                .key(String(each.version))
+                .class(`row gap6 ${each.version === recipe.version ? "sel" : ""}`)
+                .children(
+                  each.version === recipe.version
+                    ? h.span
+                        .class("strong")
+                        .attr("aria-current", "page")
+                        .children(`v${each.version}`)
+                    : h.a
+                        .attr(
+                          "href",
+                          AppRoute.Recipe.href({
+                            params: { recipeId },
+                            search: { version: each.version === latest ? undefined : each.version },
+                          }),
+                        )
+                        .children(`v${each.version}`),
+                  h.span
+                    .class("muted small")
+                    .children(
+                      [
+                        each.version === latest
+                          ? runnable || each.version !== recipe.version
+                            ? "the version new runs use"
+                            : "cannot be run yet: a block it names has no code"
+                          : "",
+                        each.publishedBy === "" ? "" : `by ${each.publishedBy}`,
+                        each.publishedAt === 0
+                          ? ""
+                          : dayAndTime(each.publishedAt, page?.at ?? each.publishedAt, zone),
+                      ]
+                        .filter((part) => part !== "")
+                        .join(" · "),
+                    ),
+                ),
             ),
+          ),
         ),
         h.section.class("checks-list").children(
           h.h2
@@ -410,53 +544,82 @@ const RecipePageNoDeps = Html.component({
         ),
       );
 
-    return h.section
-      .class("page recipepage")
-      .children(
-        bar,
-        h.div
-          .class("bar titlebar")
-          .children(
-            h.h1
-              .class("h1")
-              .children(
-                recipe.title,
-                " ",
-                h.span.class("muted version").children(`v${recipe.version}`),
-              ),
-          ),
-        h.div.class("props").children(h.span.class("prose").children(recipe.description)),
-        h.div
-          .class("split recipe")
-          .children(
-            h.section
-              .attr("aria-label", "Steps")
-              .children(
-                pathBar,
-                h.div
-                  .class("scroll spine-scroll")
-                  .children(
-                    Spine(h, { layout, marks }),
-                    layout.unplaced.length === 0
-                      ? null
-                      : h.p
-                          .class("muted small")
-                          .children(
-                            `Not drawn, since nothing leads to them: ${layout.unplaced.join(", ")}.`,
-                          ),
-                  ),
-              ),
-            rail,
-          ),
-      );
+    return h.section.class("page recipepage").children(
+      bar,
+      h.div
+        .class("bar titlebar")
+        .children(
+          h.h1
+            .class("h1")
+            .children(
+              recipe.title,
+              " ",
+              h.span.class("muted version").children(`v${recipe.version}`),
+            ),
+        ),
+      latest === undefined || recipe.version >= latest
+        ? null
+        : h.div
+            .class("readonly-why")
+            .attr("role", "note")
+            .children(
+              h.span
+                .class("strong")
+                .children(`This is v${recipe.version}, an earlier version, read-only.`),
+              h.span
+                .class("prose")
+                .children(
+                  `Runs start on v${latest}. `,
+                  h.a
+                    .attr("href", AppRoute.Recipe.href({ params: { recipeId } }))
+                    .children(`See v${latest}`),
+                ),
+            ),
+      model.editing === "No" || model.editing === "Making"
+        ? null
+        : h.p
+            .class("state-line")
+            .attr("role", "alert")
+            .children(
+              `No draft was made. ${wordsOf(model.editing.refused).says} ${wordsOf(model.editing.refused).next}`,
+            ),
+      h.div.class("props").children(h.span.class("prose").children(recipe.description)),
+      h.div
+        .class("split recipe")
+        .children(
+          h.section
+            .attr("aria-label", "Steps")
+            .children(
+              pathBar,
+              h.div
+                .class("scroll spine-scroll")
+                .children(
+                  Spine(h, { layout, marks }),
+                  layout.unplaced.length === 0
+                    ? null
+                    : h.p
+                        .class("muted small")
+                        .children(
+                          `Not drawn, since nothing leads to them: ${layout.unplaced.join(", ")}.`,
+                        ),
+                ),
+            ),
+          rail,
+        ),
+    );
   },
 });
 
 /** The page with its queries. */
 export const RecipePage = RecipePageNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(GetRecipe.layer, GetRecipeSummary.layer, ListRecipeRuns.layer).pipe(
-      Layer.provideMerge(Api.layer),
-    ),
+    Layer.mergeAll(
+      GetRecipe.layer,
+      GetRecipeVersion.layer,
+      ListVersions.layer,
+      GetRecipeSummary.layer,
+      ListRecipeRuns.layer,
+      BeginDraft.layer,
+    ).pipe(Layer.provideMerge(Api.layer)),
   ),
 );

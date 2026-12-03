@@ -13,6 +13,7 @@ import {
   drillTooLarge,
   drillUnknownInput,
   drillWithCheck,
+  publishedOf,
 } from "../testing/editorPages";
 import { catalog, recipeIdOf } from "../testing/logs";
 import { now } from "../testing/runs";
@@ -29,6 +30,7 @@ const propsOf = (recipe: Recipe, drawer: "checks" | null = "checks") => ({
     search: drawer === null ? { tab: "steps" } : { tab: "steps", drawer },
   }),
   initial: draftOf(recipe, now),
+  published: publishedOf(draftOf(recipe, now)),
   catalog: { blocks: catalog.map((spec) => ({ spec, implemented: true })) },
   timeZone: "UTC",
   theme: "System" as const,

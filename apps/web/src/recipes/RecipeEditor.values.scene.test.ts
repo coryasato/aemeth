@@ -7,7 +7,7 @@ import { Effect, Result } from "effect";
 import { choicesOf } from "#domain/spine";
 import { valueColumnsOf } from "#domain/values";
 import { AppRoute } from "../routes";
-import { draftOf, drillHolding } from "../testing/editorPages";
+import { draftOf, drillHolding, publishedOf } from "../testing/editorPages";
 import { catalog, recipeIdOf } from "../testing/logs";
 import { now } from "../testing/runs";
 import { RecipeEditorNoDeps } from "./RecipeEditor";
@@ -21,6 +21,7 @@ const propsOf = (recipe: Recipe, lane?: "values") => ({
     search: lane === undefined ? { tab: "steps" } : { tab: "steps", lane },
   }),
   initial: draftOf(recipe, now),
+  published: publishedOf(draftOf(recipe, now)),
   catalog: { blocks: catalog.map((spec) => ({ spec, implemented: true })) },
   timeZone: "UTC",
   theme: "System" as const,

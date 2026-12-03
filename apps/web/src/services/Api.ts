@@ -8,6 +8,7 @@ import {
   EventResponse,
   EventsResponse,
   Me,
+  Published,
   Recipe,
   RecipeResponse,
   RecipesResponse,
@@ -15,9 +16,11 @@ import {
   Refusal,
   RunsPage,
   StartedResponse,
+  VersionsResponse,
 } from "@aemeth/core";
 import type {
   Acknowledgment,
+  Prose,
   CountsQuery,
   ListRunsQuery,
   RecipeId,
@@ -26,6 +29,7 @@ import type {
   RunId,
   RunSummary,
   StepId,
+  Version,
 } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { Context, Deferred, Effect, Layer, Schema as EffectSchema, Stream } from "effect";
@@ -42,6 +46,9 @@ const searchOf = (query: Record<string, string | number | undefined>): Record<st
       value === undefined ? [] : [[name, String(value)]],
     ),
   );
+
+/** A recipe's own routes, under `/api`. */
+const recipePath = (id: RecipeId) => `/recipes/${encodeURIComponent(id)}`;
 
 /** A run's own routes, under `/api`. */
 const runPath = (runId: RunId) => `/runs/${encodeURIComponent(runId)}`;
@@ -76,11 +83,28 @@ export class Api extends Context.Service<
       step: StepId,
       outputs: { readonly [name: string]: Schema.Json },
     ) => Effect.Effect<RunEvent, ApiRefused>;
-    /** Starts a run of a recipe with its inputs, as values; the engine checks them again. */
+    /**
+     * Starts a run of a recipe with its inputs, as values; the engine checks them again. It
+     * starts `version` only if that is still the latest, and refuses with `VersionChanged` if
+     * not (M4 decision 6).
+     */
     readonly start: (
       recipe: RecipeId,
+      version: Version,
       inputs: { readonly [name: string]: Schema.Json },
     ) => Effect.Effect<RunId, ApiRefused>;
+    /** A recipe's published versions, newest first. */
+    readonly versions: (id: RecipeId) => Effect.Effect<VersionsResponse, ApiRefused>;
+    /** One published version, with the declaration of every block it names. */
+    readonly version: (id: RecipeId, version: Version) => Effect.Effect<RecipeResponse, ApiRefused>;
+    /** Starts a recipe as a draft with no steps; its id is fixed from here on. */
+    readonly create: (id: RecipeId, title: typeof Prose.Type) => Effect.Effect<Draft, ApiRefused>;
+    /** "Edit": a draft that is a copy of the latest version. */
+    readonly begin: (id: RecipeId) => Effect.Effect<Draft, ApiRefused>;
+    /** Throws the draft at `revision` away. */
+    readonly discard: (id: RecipeId, revision: Revision) => Effect.Effect<void, ApiRefused>;
+    /** Publishes the draft at `revision`, which the engine validates again. */
+    readonly publish: (id: RecipeId, revision: Revision) => Effect.Effect<Published, ApiRefused>;
     /** Every block the engine has a declaration of: what a draft is validated against. */
     readonly blocks: Effect.Effect<BlockCatalog, ApiRefused>;
     /** A recipe's draft: it has at most one. */
@@ -124,6 +148,12 @@ export class Api extends Context.Service<
           Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
           Effect.catch(() => unreachable),
           Effect.flatMap((response) => {
+            // No content: only a schema that takes nothing reads it.
+            if (response.status === 204) {
+              return EffectSchema.decodeEffect(schema)(undefined).pipe(
+                Effect.catch(() => unreachable),
+              );
+            }
             if (response.status >= 200 && response.status < 300) {
               return HttpClientResponse.schemaBodyJson(schema)(response).pipe(
                 Effect.catch(() => unreachable),
@@ -212,8 +242,23 @@ export class Api extends Context.Service<
           post(EventResponse, `${runPath(runId)}/gates/${encodeURIComponent(step)}/approve`, {
             outputs,
           }).pipe(Effect.map(({ event }) => event)),
-        start: (recipe, inputs) =>
-          post(StartedResponse, "/runs", { recipe, inputs }).pipe(Effect.map(({ runId }) => runId)),
+        start: (recipe, version, inputs) =>
+          post(StartedResponse, "/runs", { recipe, version, inputs }).pipe(
+            Effect.map(({ runId }) => runId),
+          ),
+        versions: (id) => get(VersionsResponse, `${recipePath(id)}/versions`),
+        version: (id, version) => get(RecipeResponse, `${recipePath(id)}/versions/${version}`),
+        create: (id, title) => post(Draft, "/recipes", { id, title }),
+        begin: (id) => post(Draft, `${recipePath(id)}/draft`),
+        // A discard answers 204 with no body, so nothing is read from it.
+        discard: (id, revision) =>
+          read(
+            EffectSchema.Undefined,
+            HttpClientRequest.delete(`${origin}/api${recipePath(id)}/draft`, {
+              urlParams: { revision: String(revision) },
+            }),
+          ).pipe(Effect.asVoid),
+        publish: (id, revision) => post(Published, `${recipePath(id)}/publish`, { revision }),
         blocks: get(BlockCatalog, "/blocks"),
         draft: (id) => get(Draft, `/recipes/${encodeURIComponent(id)}/draft`),
         saveDraft: (recipe, revision) =>

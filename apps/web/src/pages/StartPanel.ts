@@ -1,4 +1,4 @@
-import { InputProblems, RecipeId, RunId, Values } from "@aemeth/core";
+import { InputProblems, RecipeId, RunId, Values, Version } from "@aemeth/core";
 import type {
   DataType,
   PublishedRecipeSummary,
@@ -16,7 +16,7 @@ import { allSucceed, factsOf, planOf } from "#domain/plan";
 import { plural } from "#domain/preview";
 import { ApiRefusal, refusalOf } from "#domain/refusal";
 import { kindOf } from "#domain/resources";
-import { RunsTag } from "#domain/tags";
+import { RecipesTag, RunsTag } from "#domain/tags";
 import { clock, dayLabel, dayOf } from "#domain/time";
 import { validOf } from "#domain/valid";
 import { wordsOf } from "#domain/wording";
@@ -263,20 +263,25 @@ const FormMessage = UiSchema.TaggedEnum({
   FailedStartRun: { refusal: ApiRefusal },
 });
 
-/** Starts a run. The lists read again; the panel then goes to the new run. */
+/**
+ * Starts a run of the version the form was drawn from (M4 decision 6). The lists read again, and
+ * the recipe with them: refused because a newer version was published, the form then shows it.
+ * Otherwise the panel goes to the new run.
+ */
 class StartRun extends Command.Service<StartRun>()("start/StartRun", {
   args: {
     recipe: RecipeId,
+    version: Version,
     inputs: Values,
   },
   success: FormMessage,
-  invalidates: () => [RunsTag],
+  invalidates: () => [RunsTag, RecipesTag],
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const api = yield* Api;
-      return ({ recipe, inputs }) =>
-        api.start(recipe, inputs).pipe(
+      return ({ inputs, recipe, version }) =>
+        api.start(recipe, version, inputs).pipe(
           Effect.match({
             onSuccess: (runId) => FormMessage.SucceededStartRun({ runId }),
             onFailure: (error) => FormMessage.FailedStartRun({ refusal: error.refusal }),
@@ -397,7 +402,11 @@ const StartFormNoDeps = Html.component({
       return values === undefined
         ? $.evolve({ tried: true })
         : $.evolve({ tried: true, stage: StartStage.Sending() }).run(
-            StartRun.make({ recipe: $.props.recipeId, inputs: values }),
+            StartRun.make({
+              recipe: $.props.recipeId,
+              version: answer.recipe.version,
+              inputs: values,
+            }),
           );
     },
     PressedEscape: ($) => $.run(goTo(withoutStart($.props.route))),

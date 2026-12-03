@@ -1,4 +1,5 @@
 import {
+  addCheck,
   addInput,
   addStep,
   BlockId,
@@ -53,6 +54,21 @@ export const drillWithCheck = (): Recipe => {
     _tag: "StepOutput",
     step: step("createTemp"),
     output: name("database"),
+  });
+};
+
+/**
+ * The drill with `checkArchive` added and both its inputs wired, and the two checks the board's
+ * "changes" declares on it: the board's draft, whose checks hold, with four changes since v3.
+ */
+export const drillWired = (): Recipe => {
+  const wired = setBinding(drillWithCheck(), step("checkArchive"), name("archive"), {
+    _tag: "RecipeInput",
+    name: name("archive"),
+  });
+  return addCheck(addCheck(wired, { rule: "NeverWritten", input: name("archive") }), {
+    rule: "RequiredForSuccess",
+    step: step("checkArchive"),
   });
 };
 
@@ -192,6 +208,13 @@ export const draftOf = (recipe: Recipe, at: number, more: Partial<Draft> = {}): 
   basedOn: recipe.version === 1 ? null : version(recipe.version - 1),
   ...more,
 });
+
+/**
+ * The published version a test's draft is based on: its recipe file at that number, or null
+ * for a draft of a recipe never published.
+ */
+export const publishedOf = (draft: Draft): Recipe | null =>
+  draft.basedOn === null ? null : { ...validOf(draft.recipe.id).recipe, version: draft.basedOn };
 
 /**
  * The drafts by the id each is edited under. Each is a draft of its own recipe, so the ones

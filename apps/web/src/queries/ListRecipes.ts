@@ -1,5 +1,6 @@
 import { RecipesResponse } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
+import { RecipesTag } from "#domain/tags";
 import { Api } from "#services/Api";
 import { Query } from "@effect/ui";
 import { Effect } from "effect";
@@ -9,6 +10,7 @@ export class ListRecipes extends Query.Service<ListRecipes>()("recipes/ListRecip
   success: RecipesResponse,
   error: ApiRefused,
   staleTime: "1 minute",
+  tags: [RecipesTag],
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {

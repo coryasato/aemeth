@@ -71,14 +71,15 @@ const RecipeEditorPageNoDeps = Html.component({
   view: (h) => {
     const { route, theme, timeZone } = h.props;
     const { recipeId } = route.params;
-    const draft = Option.getOrUndefined(AsyncResult.value(h.queries.draft));
+    const read = Option.getOrUndefined(AsyncResult.value(h.queries.draft));
     const catalog = Option.getOrUndefined(AsyncResult.value(h.queries.catalog));
-    if (draft !== undefined && catalog !== undefined) {
+    if (read !== undefined && catalog !== undefined) {
       return RecipeEditor(h, {
-        key: `${recipeId}/${draft.revision}`,
+        key: `${recipeId}/${read.draft.revision}`,
         props: {
           route,
-          initial: draft,
+          initial: read.draft,
+          published: read.published,
           catalog,
           timeZone,
           theme,

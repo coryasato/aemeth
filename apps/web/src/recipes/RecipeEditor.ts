@@ -6,6 +6,7 @@ import {
   clearBinding,
   clearForEach,
   Draft,
+  hasChanges,
   listShape,
   moveStep,
   Name,
@@ -15,6 +16,7 @@ import {
   Recipe,
   removeCheck,
   removeInput,
+  RecipeId,
   removeStep,
   renameInput,
   renameStep,
@@ -31,6 +33,7 @@ import {
   StepId,
 } from "@aemeth/core";
 import type { Binding, BlockSpec, ListShape, StepPlace } from "@aemeth/core";
+import { ConfirmDialog } from "#components/ConfirmDialog";
 import { Icon } from "#components/icons";
 import { Spine } from "#components/Spine";
 import { StateChip } from "#components/StateChip";
@@ -54,6 +57,8 @@ import type { BlockChoice, Target } from "#domain/editor";
 import { checkedRowsOf, faultNotesOf, pathWords } from "#domain/checks";
 import { checkOfForm, DetailsField, nextInputName, sameField, typeChoices } from "#domain/details";
 import { ApiRefusal } from "#domain/refusal";
+import { RecipesTag } from "#domain/tags";
+import { changeLinesOf, changeMarksOf, changesFor, touchWords } from "#domain/changes";
 import { checksOf, choicesOf, endsOf, marksOf, shownMarksOf } from "#domain/spine";
 import { valueColumnsOf } from "#domain/values";
 import { nextTheme, Theme } from "#domain/theme";
@@ -67,6 +72,7 @@ import { Effect, Layer, Option, Result, Schema, Stream } from "effect";
 import { AppRoute } from "../routes";
 import type { FieldProblem } from "./editorModel";
 import {
+  Finish,
   Leaving,
   RecipeEditorEvents,
   RecipeEditorMessage,
@@ -75,6 +81,7 @@ import {
 } from "./editorModel";
 import { ChecksDrawer } from "./ChecksDrawer";
 import { DetailsTab } from "./DetailsTab";
+import { changeRow, PublishDrawer } from "./PublishDrawer";
 import { blockSummary, StepEditor } from "./StepEditor";
 
 const EditRoute = AppRoute.subset(["RecipeEdit"]);
@@ -97,6 +104,49 @@ export class SaveDraft extends Command.Service<SaveDraft>()("recipes/SaveDraft",
           Effect.match({
             onSuccess: (saved) => RecipeEditorMessage.SucceededSaveDraft(saved),
             onFailure: (error) => RecipeEditorMessage.FailedSaveDraft({ refusal: error.refusal }),
+          }),
+        );
+    }),
+  );
+}
+
+/**
+ * Publishes the draft at the revision this copy holds. The engine validates it again and
+ * decides; the recipe's queries are read again either way.
+ */
+export class PublishRecipe extends Command.Service<PublishRecipe>()("recipes/PublishRecipe", {
+  args: { recipeId: RecipeId, revision: Revision },
+  success: RecipeEditorMessage,
+  invalidates: () => [RecipesTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api;
+      return ({ recipeId, revision }) =>
+        api.publish(recipeId, revision).pipe(
+          Effect.match({
+            onSuccess: ({ version }) => RecipeEditorMessage.SucceededPublish({ version }),
+            onFailure: (error) => RecipeEditorMessage.FailedPublish({ refusal: error.refusal }),
+          }),
+        );
+    }),
+  );
+}
+
+/** Throws the draft at the revision this copy holds away. */
+export class DiscardDraft extends Command.Service<DiscardDraft>()("recipes/DiscardDraft", {
+  args: { recipeId: RecipeId, revision: Revision },
+  success: RecipeEditorMessage,
+  invalidates: () => [RecipesTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api;
+      return ({ recipeId, revision }) =>
+        api.discard(recipeId, revision).pipe(
+          Effect.match({
+            onSuccess: () => RecipeEditorMessage.SucceededDiscard(),
+            onFailure: (error) => RecipeEditorMessage.FailedDiscard({ refusal: error.refusal }),
           }),
         );
     }),
@@ -129,9 +179,11 @@ const selecting = (route: EditRoute, step: StepId | undefined) =>
  * that the autosave does not ask the engine again every two seconds.
  */
 const changed = (model: RecipeEditorModel, draft: Recipe) =>
-  // Some of core's edits give a new object for a document that says the same, so what counts is
-  // what the document says.
-  draft === model.draft || JSON.stringify(draft) === JSON.stringify(model.draft)
+  // Nothing is edited while the draft is being published or discarded. Some of core's edits give
+  // a new object for a document that says the same, so what counts is what the document says.
+  model.finish._tag !== "Editing" ||
+  draft === model.draft ||
+  JSON.stringify(draft) === JSON.stringify(model.draft)
     ? {}
     : {
         draft,
@@ -154,6 +206,48 @@ const leave = (attempt: Router.Attempt) => Router.Retry.make({ attempt }).pipe(C
 
 /** Whether the list editor can draw the draft; one it cannot is read-only (design decision 47). */
 const editable = (draft: Recipe): boolean => Result.isSuccess(listShape(draft));
+
+/** Why the draft cannot be published as it is here, in words for the button; none if it can. */
+const notPublishable = (
+  model: RecipeEditorModel,
+  published: Recipe | null,
+  blocks: ReadonlyArray<BlockSpec>,
+  result: ReturnType<typeof checkedOf>,
+  changes: ReturnType<typeof changesFor> | null,
+): string | undefined => {
+  if (!editable(model.draft)) {
+    return "The editor cannot draw this recipe, so it is not published from here.";
+  }
+  if (Result.isFailure(result)) {
+    return "Its checks must hold before it is published.";
+  }
+  if (published !== null && changes !== null && !hasChanges(changes)) {
+    return `Nothing has changed since v${published.version}.`;
+  }
+  if (model.save._tag !== "Saved") {
+    return "The draft is published once it is saved.";
+  }
+  if (model.leaving._tag !== "No") {
+    return "You are leaving the editor.";
+  }
+  return publishable(model, published, blocks) ? undefined : "It cannot be published yet.";
+};
+
+/**
+ * Whether the draft can be published as it is here (decision 0013): the list editor draws it,
+ * its checks hold, it is saved, nobody is leaving, and it changes something of the version it
+ * is based on. The publish drawer opens only then, and a publish is sent only then.
+ */
+const publishable = (
+  model: RecipeEditorModel,
+  published: Recipe | null,
+  blocks: ReadonlyArray<BlockSpec>,
+): boolean =>
+  model.save._tag === "Saved" &&
+  model.leaving._tag === "No" &&
+  editable(model.draft) &&
+  Result.isSuccess(checkedOf(model.draft, blocks)) &&
+  (published === null || hasChanges(changesFor(published, model.draft, blocks)));
 
 const stepIdOf = Schema.decodeOption(StepId);
 const nameOf = Schema.decodeOption(Name);
@@ -184,6 +278,8 @@ const RecipeEditorDef = Html.component({
     catalog: BlockCatalog,
     timeZone: Schema.String,
     theme: Theme,
+    /** The published version the draft was made from, or null for a recipe never published. */
+    published: Schema.NullOr(Recipe),
     /** Why the draft could not be read again, after "Load their draft" asked for it. */
     theirsRefused: Schema.optional(ApiRefusal),
   }),
@@ -314,6 +410,7 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
     choice: null,
     fieldProblems: [],
     newCheck: null,
+    finish: Finish.Editing(),
   }),
   update: {
     // The selection is the address's, so a link to it opens the same step.
@@ -683,8 +780,9 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
     },
     ClickedCancelCheck: ($) => $.evolve({ newCheck: null }),
     // One save is in flight at a time: asked for again while it is, nothing is sent.
+    // Nothing is saved while the draft is published or discarded, or once it is gone.
     RequestedSave: ($) =>
-      $.model.save._tag === "Unsaved"
+      $.model.save._tag === "Unsaved" && $.model.finish._tag === "Editing"
         ? $.evolve({ save: SaveState.Saving({ edited: false }) }).run(saving($.model))
         : $.model,
     SucceededSaveDraft: ($, { revision, savedAt }) => {
@@ -752,10 +850,107 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
       $.model.leaving._tag === "Held" ? $.evolve({ leaving: Leaving.No() }) : $.model,
     ClickedTheme: ($) =>
       $.emit(RecipeEditorEvents.RequestedTheme({ theme: nextTheme($.props.theme) })),
+    ClickedChanges: ($) =>
+      $.run(
+        Router.patchSearch(AppRoute, $.props.route, {
+          marks: $.props.route.search.marks === "changes" ? undefined : ("changes" as const),
+        }).pipe(Command.asNoop),
+      ),
+    // The guard of decision 0013: the drawer never opens over a draft that does not hold or is
+    // not saved. Its way back takes the focus as it is drawn.
+    ClickedPublish: ($) =>
+      $.model.finish._tag === "Editing" &&
+      publishable($.model, $.props.published, specsOf($.props.catalog))
+        ? $.evolve({ finish: Finish.ConfirmingPublish(), adding: null, picking: null })
+        : $.model,
+    ClickedConfirmPublish: ($) =>
+      ($.model.finish._tag === "ConfirmingPublish" || $.model.finish._tag === "PublishFailed") &&
+      publishable($.model, $.props.published, specsOf($.props.catalog))
+        ? $.evolve({ finish: Finish.Publishing() }).run(
+            PublishRecipe.make({
+              recipeId: $.props.route.params.recipeId,
+              revision: $.model.revision,
+            }),
+          )
+        : $.model,
+    ClickedGoBack: ($) => {
+      switch ($.model.finish._tag) {
+        case "ConfirmingPublish":
+        case "PublishFailed":
+        case "ConfirmingDiscard":
+        case "DiscardFailed":
+          return $.evolve({ finish: Finish.Editing() });
+        default:
+          return $.model;
+      }
+    },
+    // Published: the draft is gone, and the recipe's page shows the new version, its latest. The
+    // editor is done: nothing is edited or saved on the way out.
+    SucceededPublish: ($) =>
+      $.model.finish._tag === "Publishing"
+        ? $.evolve({ finish: Finish.Done(), leaving: Leaving.Abandoned() }).run(
+            Router.push(
+              AppRoute,
+              AppRoute.Recipe({ params: $.props.route.params, search: {} }),
+            ).pipe(Command.asNoop),
+          )
+        : $.model,
+    // Someone saved the draft since: the conflict's own notice takes over, with "Load their
+    // draft" and "Keep mine", and the drawer closes.
+    FailedPublish: ($, { refusal }) =>
+      $.model.finish._tag !== "Publishing"
+        ? $.model
+        : refusal.error === "DraftChanged"
+          ? $.evolve({
+              finish: Finish.Editing(),
+              save: SaveState.Conflict({ revision: refusal.revision, savedBy: refusal.savedBy }),
+            })
+          : $.evolve({ finish: Finish.PublishFailed({ refusal }) }),
+    // A discard is asked about first. A save in flight would change the revision it names, so it
+    // waits for that; from the publish drawer it is how a draft over an old version is let go.
+    ClickedDiscard: ($) =>
+      ($.model.finish._tag === "Editing" || $.model.finish._tag === "PublishFailed") &&
+      $.model.save._tag !== "Saving"
+        ? $.evolve({ finish: Finish.ConfirmingDiscard(), adding: null, picking: null })
+        : $.model,
+    ClickedConfirmDiscard: ($) =>
+      ($.model.finish._tag === "ConfirmingDiscard" || $.model.finish._tag === "DiscardFailed") &&
+      $.model.save._tag !== "Saving"
+        ? $.evolve({ finish: Finish.Discarding() }).run(
+            DiscardDraft.make({
+              recipeId: $.props.route.params.recipeId,
+              revision: $.model.revision,
+            }),
+          )
+        : $.model,
+    // Discarded: nothing is owed any more, so nothing holds the way out. A recipe that has a
+    // version shows it; one that had only this draft is gone, and the list is shown.
+    SucceededDiscard: ($) =>
+      $.model.finish._tag === "Discarding"
+        ? $.evolve({ finish: Finish.Done(), leaving: Leaving.Abandoned() }).run(
+            Router.push(
+              AppRoute,
+              $.props.initial.basedOn === null
+                ? AppRoute.Recipes({ search: {} })
+                : AppRoute.Recipe({ params: $.props.route.params, search: {} }),
+            ).pipe(Command.asNoop),
+          )
+        : $.model,
+    FailedDiscard: ($, { refusal }) =>
+      $.model.finish._tag !== "Discarding"
+        ? $.model
+        : refusal.error === "DraftChanged"
+          ? $.evolve({
+              finish: Finish.Editing(),
+              save: SaveState.Conflict({ revision: refusal.revision, savedBy: refusal.savedBy }),
+            })
+          : $.evolve({ finish: Finish.DiscardFailed({ refusal }) }),
   },
   subscriptions: ({ model }) => [
     // The autosave (M4 decision 9): `edits` is in its key, so each edit starts the wait again.
+    // It waits while the draft is being published or discarded, which name its revision.
     model.save._tag === "Unsaved" &&
+      model.finish._tag === "Editing" &&
       Subscription.make("autosave", model.edits, () =>
         Stream.fromEffect(
           Effect.as(Effect.sleep("2 seconds"), RecipeEditorMessage.RequestedSave()),
@@ -768,6 +963,7 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
       Router.blocked("editor", (attempt) => RecipeEditorMessage.RequestedLeave({ attempt })),
     // Leaving the window saves at once, without the wait.
     model.save._tag === "Unsaved" &&
+      model.finish._tag === "Editing" &&
       HtmlSubscription.onWindow("blur", RecipeEditorMessage.RequestedSave()),
     (model.adding !== null || model.picking !== null) &&
       HtmlSubscription.onDocument("keydown", ({ defaultPrevented, key }) =>
@@ -791,6 +987,25 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
       route.search.step === undefined
         ? undefined
         : draft.nodes.find((node) => node.id === route.search.step);
+    const { published } = h.props;
+    const changes = published === null ? null : changesFor(published, draft, blocks);
+    const finish = model.finish;
+    const publishOpen =
+      finish._tag === "ConfirmingPublish" ||
+      finish._tag === "Publishing" ||
+      finish._tag === "PublishFailed";
+    const discardOpen =
+      finish._tag === "ConfirmingDiscard" ||
+      finish._tag === "Discarding" ||
+      finish._tag === "DiscardFailed";
+    const lines =
+      published === null || changes === null ? [] : changeLinesOf(changes, published, draft);
+    // The marks are on the cards while the changes are shown, and while the publish drawer is open.
+    const marked =
+      changes !== null && (route.search.marks === "changes" || publishOpen)
+        ? changeMarksOf(changes)
+        : undefined;
+    const why = notPublishable(model, published, blocks, result, changes);
 
     const bar = h.div.class("bar").children(
       h.nav
@@ -840,7 +1055,69 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
           checks.says,
           h.span.class("muted").attr("aria-hidden", "true").children("▾"),
         ),
+      published === null
+        ? null
+        : h.button
+            .class("btn")
+            .attrs({
+              type: "button",
+              "aria-pressed": route.search.marks === "changes" ? "true" : "false",
+              title: "What changed since the version this draft was made from, marked on the steps",
+            })
+            .on("click", RecipeEditorMessage.ClickedChanges())
+            .children(
+              lines.length === 0
+                ? `No changes since v${published.version}`
+                : `${plural(lines.length, "change", "changes")} since v${published.version}`,
+            ),
+      h.button
+        .class("btn")
+        .attr("type", "button")
+        .disabled(finish._tag !== "Editing" || save._tag === "Saving")
+        .on("click", RecipeEditorMessage.ClickedDiscard())
+        .children("Discard draft"),
+      h.button
+        .class("btn btn-primary")
+        .attrs({
+          type: "button",
+          title: why ?? `Publish this draft as version ${draft.version}`,
+        })
+        .disabled(why !== undefined || finish._tag !== "Editing")
+        .on("click", RecipeEditorMessage.ClickedPublish())
+        .children(`Publish v${draft.version}`),
       ThemeButton(h, h.props.theme, RecipeEditorMessage.ClickedTheme()),
+      ConfirmDialog(h, {
+        open: discardOpen,
+        title: "Discard this draft?",
+        back: "Keep the draft",
+        closed: RecipeEditorMessage.ClickedGoBack(),
+        body: [
+          h.p
+            .key("what")
+            .class("prose")
+            .children(
+              initial.basedOn === null
+                ? `Every change to ${draft.id} is thrown away, and with it the recipe: it was never published.`
+                : `Every change since v${initial.basedOn} is thrown away. v${initial.basedOn} stays the version runs start on.`,
+            ),
+          finish._tag === "DiscardFailed"
+            ? h.p
+                .key("refused")
+                .class("prose")
+                .attr("role", "alert")
+                .children(`${wordsOf(finish.refusal).says} ${wordsOf(finish.refusal).next}`)
+            : null,
+        ],
+        action: [
+          h.button
+            .key("discard")
+            .class("btn btn-danger tall")
+            .attr("type", "button")
+            .disabled(finish._tag === "Discarding")
+            .on("click", RecipeEditorMessage.ClickedConfirmDiscard())
+            .children(finish._tag === "Discarding" ? "Discarding…" : "Discard"),
+        ],
+      }),
     );
 
     // A navigation is held and the save it waited for was refused: the choice is the person's.
@@ -1170,28 +1447,65 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
             ),
     );
 
-    const drawer =
-      route.search.drawer === "checks"
+    const changesLine =
+      published === null || route.search.marks !== "changes"
+        ? null
+        : h.div
+            .class("changesline")
+            .attrs({ role: "region", "aria-label": `Since v${published.version}` })
+            .children(
+              h.span.class("strong").children(`Since v${published.version}`),
+              lines.length === 0
+                ? h.span.class("muted").children("Nothing has changed.")
+                : lines.map((line) => changeRow(h, line)),
+              changes?.newlyTouched._tag === "Compared"
+                ? changes.newlyTouched.touches.map((touch, index) =>
+                    h.span
+                      .key(`touch/${index}`)
+                      .class("muted")
+                      .children(`a run of v${draft.version} also ${touchWords(touch)}`),
+                  )
+                : null,
+              h.span.class("grow"),
+              h.button
+                .class("mini")
+                .attr("type", "button")
+                .on("click", RecipeEditorMessage.ClickedChanges())
+                .children("Stop showing"),
+            );
+
+    const drawer = publishOpen
+      ? PublishDrawer(h, {
+          draft,
+          published,
+          changes,
+          checks: { count: checksOf(draft).length, paths: valid?.paths.length ?? 0 },
+          finish,
+        })
+      : route.search.drawer === "checks"
         ? ChecksDrawer(h, { checked, shown: model.shown, onSpine: true })
         : selected === undefined
           ? null
           : StepEditor(h, { draft, blocks, shape, step: selected, model });
 
     if (tab === "details") {
-      return h.section
-        .class("page editorpage")
-        .children(
-          bar,
-          title,
-          notice,
-          tabs,
-          h.div
-            .class(`ep ${route.search.drawer === "checks" ? "" : "closed"}`)
-            .children(
-              DetailsTab(h, { draft, blocks, model, checked, basedOn: initial.basedOn }),
-              route.search.drawer === "checks" ? drawer : null,
-            ),
-        );
+      return h.section.class("page editorpage").children(
+        bar,
+        title,
+        notice,
+        tabs,
+        // The publish drawer opens over Details as over the steps, and Details is not edited
+        // while it is open.
+        h.div
+          .class(`ep ${route.search.drawer === "checks" || publishOpen ? "" : "closed"}`)
+          .children(
+            h.div
+              .class("contents")
+              .attr("inert", finish._tag === "Editing" ? undefined : "")
+              .children(DetailsTab(h, { draft, blocks, model, checked, basedOn: initial.basedOn })),
+            route.search.drawer === "checks" || publishOpen ? drawer : null,
+          ),
+      );
     }
 
     return h.section.class("page editorpage").children(
@@ -1199,10 +1513,15 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
       title,
       notice,
       tabs,
+      changesLine,
       pathBar,
       h.div.class(`ep ${drawer === null ? "closed" : ""}`).children(
         h.section
-          .attr("aria-label", "Steps")
+          .attrs({
+            "aria-label": "Steps",
+            // Nothing is edited while the draft is published or discarded.
+            inert: finish._tag === "Editing" ? undefined : "",
+          })
           .class("col minh0")
           .children(
             draft.nodes.length === 0
@@ -1218,6 +1537,7 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
                 marks,
                 culprits,
                 values,
+                changes: marked,
                 edit: {
                   shape,
                   selected: selected?.id ?? null,
@@ -1259,5 +1579,9 @@ export const RecipeEditorNoDeps = RecipeEditorDef.make({
 
 /** The editor with its Command. */
 export const RecipeEditor = RecipeEditorNoDeps.pipe(
-  Component.provide(SaveDraft.layer.pipe(Layer.provideMerge(Api.layer))),
+  Component.provide(
+    Layer.mergeAll(SaveDraft.layer, PublishRecipe.layer, DiscardDraft.layer).pipe(
+      Layer.provideMerge(Api.layer),
+    ),
+  ),
 );

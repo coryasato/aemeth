@@ -5,7 +5,13 @@ import { Locator } from "@effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { AppRoute } from "../routes";
-import { draftOf, drillRejoining, drillWithCheck, releaseUnreached } from "../testing/editorPages";
+import {
+  draftOf,
+  drillRejoining,
+  drillWithCheck,
+  releaseUnreached,
+  publishedOf,
+} from "../testing/editorPages";
 import { catalog, recipeIdOf, validOf } from "../testing/logs";
 import { now } from "../testing/runs";
 import { RecipeEditorNoDeps } from "./RecipeEditor";
@@ -21,6 +27,7 @@ const propsOf = (recipe: Recipe, step?: string) => ({
     search: step === undefined ? { tab: "steps" } : { tab: "steps", step: stepIdOf(step) },
   }),
   initial: draftOf(recipe, now),
+  published: publishedOf(draftOf(recipe, now)),
   catalog: { blocks: catalog.map((spec) => ({ spec, implemented: true })) },
   timeZone: "UTC",
   theme: "System" as const,

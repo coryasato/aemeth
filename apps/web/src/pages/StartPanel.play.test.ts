@@ -145,6 +145,8 @@ describe("the start panel", () => {
           path: "/api/runs",
           body: {
             recipe: "restore-drill",
+            // The version the form was drawn from (M4 decision 6).
+            version: 3,
             inputs: { production: { kind: "cloudflare.d1.database", id: "6b1f-42" } },
           },
         },

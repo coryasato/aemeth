@@ -1,19 +1,26 @@
-import { Draft, RecipeId } from "@aemeth/core";
+import { Draft, Recipe, RecipeId } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { DraftTag } from "#domain/tags";
 import { Api } from "#services/Api";
 import { Query } from "@effect/ui";
 import { mayAnswerLater } from "./GetRunEvents";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 /**
- * A recipe's draft, as the editor opens it. It is read once: from then on the draft is the
+ * A draft, and the published version it was made from: what the publish drawer and the change
+ * marks compare it with. `null` for a draft of a recipe never published.
+ */
+const DraftToEdit = Schema.Struct({ draft: Draft, published: Schema.NullOr(Recipe) });
+type DraftToEdit = typeof DraftToEdit.Type;
+
+/**
+ * A recipe's draft, as the editor opens it, with the version it is based on. It is read once: from then on the draft is the
  * editor's own work, saved against its revision, and reading it again under the editor would
  * start the editor over. It is read again only when asked, by `DraftTag`.
  */
 export class GetDraft extends Query.Service<GetDraft>()("recipes/GetDraft", {
   args: { recipeId: RecipeId },
-  success: Draft,
+  success: DraftToEdit,
   error: ApiRefused,
   staleTime: "Infinity",
   // Not kept once the editor is left: the next visit reads the draft as the engine holds it.
@@ -26,7 +33,15 @@ export class GetDraft extends Query.Service<GetDraft>()("recipes/GetDraft", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const api = yield* Api;
-      return ({ recipeId }) => api.draft(recipeId);
+      return ({ recipeId }) =>
+        Effect.flatMap(api.draft(recipeId), (draft): Effect.Effect<DraftToEdit, ApiRefused> =>
+          draft.basedOn === null
+            ? Effect.succeed({ draft, published: null })
+            : Effect.map(api.version(recipeId, draft.basedOn), ({ recipe }) => ({
+                draft,
+                published: recipe,
+              })),
+        );
     }),
   );
 }

@@ -1,6 +1,6 @@
 import { isPublished, PublishedRecipeSummary, RecipeId } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
-import { RunsTag } from "#domain/tags";
+import { RecipesTag, RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
 import { Query } from "@effect/ui";
 import { Effect, Schema } from "effect";
@@ -18,7 +18,7 @@ export class GetRecipeSummary extends Query.Service<GetRecipeSummary>()(
     error: ApiRefused,
     staleTime: "5 seconds",
     refetchInterval: "5 seconds",
-    tags: [RunsTag],
+    tags: [RunsTag, RecipesTag],
   },
 ) {
   static readonly layer = this.toLayer(

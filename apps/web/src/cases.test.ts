@@ -56,7 +56,7 @@ describe("the workbench's cases", () => {
     Effect.gen(function* () {
       const dialog = (name: string) => HtmlLocator.role("dialog", { name });
       const list = yield* HtmlPlay.fromCase(need(AppCases.recipeList));
-      yield* list.expect(Locator.text("7 recipes, as deployed with the engine")).toExist();
+      yield* list.expect(Locator.text("7 recipes")).toExist();
       yield* list.expect(HtmlLocator.role("link", { name: /^Start a run of/u })).toHaveCount(3);
       const selected = yield* HtmlPlay.fromCase(need(AppCases.recipeListSelected));
       yield* selected.click(HtmlLocator.role("button", { name: "Preview the selected recipe" }));

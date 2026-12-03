@@ -4,7 +4,7 @@ import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { AppRoute } from "../routes";
-import { draftOf, drillRejoining, drillWithCheck } from "../testing/editorPages";
+import { draftOf, drillRejoining, drillWithCheck, publishedOf } from "../testing/editorPages";
 import { catalog, recipeIdOf } from "../testing/logs";
 import { now } from "../testing/runs";
 import { RecipeEditorEvents, RecipeEditorMessage } from "./editorModel";
@@ -19,6 +19,7 @@ const propsOf = (initial = draftOf(drillWithCheck(), now)) => ({
     search: { tab: "steps" as const },
   }),
   initial,
+  published: publishedOf(initial),
   catalog: { blocks: catalog.map((spec) => ({ spec, implemented: true })) },
   timeZone: "UTC",
   theme: "System" as const,

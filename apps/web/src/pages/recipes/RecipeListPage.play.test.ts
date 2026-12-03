@@ -51,7 +51,7 @@ describe("the recipe list, in the app", () => {
           .expect(Locator.inside(notYet, Locator.text("its blocks are not built")))
           .toExist();
         yield* play.expect(Locator.inside(notYet, link(/^Start a run of/u))).toBeAbsent();
-        yield* play.expect(Locator.text("4 recipes, as deployed with the engine")).toExist();
+        yield* play.expect(Locator.text("4 recipes")).toExist();
         // Its last success, from the engine's figures.
         yield* play.expect(Locator.inside(ready, Locator.text("today at 11:36"))).toExist();
 

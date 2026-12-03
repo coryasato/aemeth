@@ -1,5 +1,6 @@
 import { RecipeId, RecipeResponse } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
+import { RecipesTag } from "#domain/tags";
 import { Api } from "#services/Api";
 import { Query } from "@effect/ui";
 import { mayAnswerLater } from "./GetRunEvents";
@@ -15,6 +16,7 @@ export class GetRecipe extends Query.Service<GetRecipe>()("recipes/GetRecipe", {
   success: RecipeResponse,
   error: ApiRefused,
   staleTime: "1 minute",
+  tags: [RecipesTag],
   refetchInterval: (result) =>
     result._tag === "Failure" && mayAnswerLater(result.cause) ? "2 seconds" : undefined,
 }) {
