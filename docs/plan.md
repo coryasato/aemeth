@@ -19,7 +19,7 @@ Milestones are named M0, M1, … and worked in parts, one session each, starting
 | M2 | Engine and the restore drill | Done 2026-11-26 ([spec](milestones/m2.md)) |
 | Design | The UI design session | Done 2026-11-29 ([spec](milestones/design.md)) |
 | M3 | Run UI | Done 2026-12-02 ([spec](milestones/m3.md)) |
-| M4 | Builder, list view | Active: Part A next ([below](#active-milestone-m4-builder-list-view)) |
+| M4 | Builder, list view | Active: Part B next ([below](#active-milestone-m4-builder-list-view)) |
 | M5 | Recipe 2: environment cleanup | Not started |
 | M6 | Recipe 3: gradual release | Not started |
 | M7 | Recipe 4: schema migration | Not started |
@@ -28,21 +28,45 @@ Milestones are named M0, M1, … and worked in parts, one session each, starting
 
 ## Active milestone: M4, builder, list view
 
-Opened 2026-12-02, after M3 closed. Part A sets the number of parts. The acceptance criteria are under [M4: builder, list view](#m4-builder-list-view) below; the spec will be `milestones/m4.md`, written by Part A.
+Opened 2026-12-02, after M3 closed. Seven parts, A to G. The acceptance criteria are under [M4: builder, list view](#m4-builder-list-view) below; the spec is [milestones/m4.md](milestones/m4.md).
 
 **Why:** a recipe is a JSON file edited by hand and checked by running the tests. M4 builds the editor the design session drew: the spine M3 built, made editable, with the checks and publishing beside it ([decision 0013](decisions/0013-ui-architecture-and-visual-system.md), [design decisions 47 to 52 and 68 to 71](milestones/design.md#decisions-made-in-this-spec)).
 
 **What it sets up:** drafts, versions and publishing in the engine and its API; the `RecipeEditor` Component on `packages/spine`; the checks run in the browser by core's validator and again by the engine at publish ([design/builder.md](design/builder.md), [what M3 left](decisions/0014-run-ui-and-what-the-engine-gives-it.md)).
 
-**Left out:** the drag-and-drop canvas editor, and who may publish beyond what [decision 0006](decisions/0006-auth.md) settles, unless Part A finds M4 needs it (see "For Part A" under M4 below, and [Later](#later)).
+**Left out:** the drag-and-drop canvas editor, and roles: anyone signed in may publish ([M4 decisions 10 and 17](milestones/m4.md#decisions-made-in-this-spec), [decision 0006](decisions/0006-auth.md), [Later](#later)).
 
 **Split into parts,** one session each:
 
-- **Part A: research and spec.** Effect UI and the libraries M4 touches at their current versions, what the design session left open for M4 (under M4 below), [design/builder.md](design/builder.md) held against the code M3 built, and the later parts with their groups added here. Closes A1. *The owner answers the spec's flagged decisions.*
+- **Part A: research and spec.** Effect UI and the libraries M4 touches at their current versions, what the design session left open for M4 (under M4 below), [design/builder.md](design/builder.md) held against the code M3 built, and the later parts with their groups added here. Closes A1. Done. *The owner answers the spec's flagged decisions.*
+- **Part B: core's additions.** The builder's API Schemas, `listShape` and the edits, what changed between two versions, and the checks drawer's rows, all in `packages/core`, with what the Schemas force in the engine and the app. Closes B1 to B4.
+- **Part C: the engine.** Recipe versions and drafts in D1, the recipe files imported, the builder's routes, a run started on a named version, and the fake engine answering the same. Closes C1 to C3. *Deploys a stage for the integration suite, destroyed afterward.*
+- **Part D: the editor, steps.** The editor's page and Model, autosave and conflicts, the spine edited (add, remove, rename, reorder, failure paths), and the step editor with its picker of sources. Closes D1 to D3. *The owner reviews the screens.*
+- **Part E: the editor, checks, values and Details.** The checks drawer and the lit path, the path chooser and the values lane, and the Details tab. Closes E1 to E3. *The owner reviews the screens.*
+- **Part F: publishing, the lists and a phone.** The change marks and the publish drawer, drafts on the recipe list and a recipe's page with its versions, the start panel sending its version, and the editor on a phone. Closes F1 to F3. *The owner reviews the screens.*
+- **Part G: close.** The criteria on a deployed stage, every rail, and the close. Closes G1 and G2. *The owner tries the editor on the stage and redeploys `staging` and `production`.*
 
 **Done when:**
 
-- [ ] **A1. The spec is written,** with its findings, decisions flagged for the owner, and the later parts with their groups added here.
+- [x] **A1. The spec is written,** with its findings, decisions flagged for the owner, and the later parts with their groups added here. *2026-12-02: [milestones/m4.md](milestones/m4.md). Run in the scratchpad on `effect` 4.1.7 and Effect UI `9a74c82`: a first `listShape` accepts all seven recipes (one failure path each in `gradual-release` and `schema-migration`) and refuses a failure path that rejoins the main path; an empty draft fails `validate` at `Structure` (`UnknownStep` at `Start`) and `layoutOf` draws only a "canceled" terminal for it, so the editor needs an empty state; `validate` takes at most 0.63 ms (`gradual-release`, 66 paths), so a picker can check each source; the drill without `destroyTemp` fails two rules in 20 violations. Read: the kit's `SortableList` fits the spine's `ol` of cards; Effect UI's note editor is the autosave's pattern; Alchemy's D1 client has `batch`, so publishing is one transaction. Held against the code, [design/builder.md](design/builder.md) has nine faults or gaps, listed in the spec: among them, its `removeStep` breaks the list, nothing makes a failure path, and the Details tab has no Messages. `bun run deps`: 17 behind, `effect` 4.2.0 among them; the pass is due 2026-12-08 and was not run. The owner accepted all six flagged decisions as recommended the same day: the recipe files imported when their version is raised (1), a draft with unbuilt blocks publishable as not runnable (3), a run started on the version shown if still the latest (6), anyone signed in may publish (10), the picker marking each source's checks up to 40 (15), and full editing on a phone through the step sheet (16). A `/code-review medium` pass the same day gave ten findings, all fixed at the owner's word: revisions that never restart, a draft published only over the version it was made from, `RecipeSummary` as a tagged union, and edits that take decoded values (decisions 18 to 21), with Part B allowed to change what its Schemas force outside core.*
+- [ ] **B1. The builder's API Schemas** decode their fixed documents with unknown fields rejected and round-trip through JSON; the engine and the app build every `RecipeSummary` as its `Published` case, and their tests pass.
+- [ ] **B2. `listShape` and the edits:** the seven recipes are lists and each planted shape is refused with its reason; every edit keeps a list a list, never throws, gives a document that decodes, and changes nothing for a step that is not there (property test); a rename leaves no trace of the old id.
+- [ ] **B3. `changesOf` and the checks' rows:** a recipe against itself has no changes; removed steps and checks, and what a run newly touches, are named; a failure's rows are one per rule and message with the shortest path first.
+- [ ] **B4. The rails pass** with the mutation score at or over its threshold.
+- [ ] **C1. The store:** drafts save against their revision and a stale save is refused, one made on an earlier draft of the recipe included; a publish over a version the draft was not made from is refused; publishing numbers versions 1, 2, 3 in one batch and writes nothing at a stale revision; the file import is idempotent, takes a raised version, and reports a conflicting one; no call changes a version (tests on SQLite).
+- [ ] **C2. The routes:** each builder route and refusal in `Api.test.ts`; a run started on v1 ends on v1's document after v2 is published; the fake engine answers the same routes.
+- [ ] **C3. On a deployed stage:** create, save, a stale save refused, publish, start that version, publish again, and the run ran the first (`bun run test:integration`).
+- [ ] **D1. The editor's page and saving:** the save diagram's Stories; `Story.explore`: `Saving` exactly while a save is in flight, never two at once; a Play saves two seconds after an edit on the test clock.
+- [ ] **D2. The spine edited:** Scenes of the boards; Plays that reorder by the keyboard and add a failure path; a `Case` per state.
+- [ ] **D3. The step editor:** the picker of sources, with verdicts that are `validate`'s; reviewed by the owner.
+- [ ] **E1. The checks:** a Scene per stage of the validator; "the checks have not run" with a wiring problem; a path lit by "Show path".
+- [ ] **E2. The path chooser and the values lane,** with the chooser's counts `validate`'s.
+- [ ] **E3. Details:** renaming an input renames its bindings and checks; reviewed by the owner.
+- [ ] **F1. Publishing:** `Story.explore`: no publish is sent for a draft that does not hold or is unsaved, and the drawer is never open over one, failing once with the guard removed; a Play publishes and lands on the new version.
+- [ ] **F2. The lists and a recipe's page:** "New recipe", drafts marked and previewed, versions listed and read, and the start panel's `VersionChanged`, each by a Play.
+- [ ] **F3. A phone:** every edit and publishing through the step sheet in one column; reviewed under `bun run dev:fake`.
+- [ ] **G1. The criteria on a deployed stage,** by the integration suite and by the owner's hand.
+- [ ] **G2. The milestone closes:** every rail passes, every criterion has its evidence, and this section moves to [milestones/m4.md](milestones/m4.md).
 
 ## M4: builder, list view
 

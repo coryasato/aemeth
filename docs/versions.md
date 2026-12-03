@@ -199,6 +199,14 @@ Run in this workspace; nothing was deployed except the integration suite's own s
 - **Effect's `HttpClient` refuses a relative URL outside a browser** (`InvalidUrlError` in Node): `Api` resolves `/api` against the page's origin.
 - **`DevToolsVite.plugin` serves the workbench** at `/__workbench/<Component>/<case>` from `*.cases.ts`, and starts DevTools' own server on port 4774 beside Vite's.
 
+## Verified in M4 Part A (2026-12-02)
+
+Read from the installed packages and run in the scratchpad; details in [milestones/m4.md](milestones/m4.md). No dependency of the workspace changed. `bun run deps` found `effect` 4.2.0 and 16 others out; the pass due on 2026-12-08 takes them.
+
+- **`@effect/ui-kit`'s `SortableList` at `9a74c82`** is headless: `list`, `item({ element, id })`, `handle` and `status` parts over the consumer's own elements, emitting `Reordered { from, to }`. Drags are the browser's drag and drop on each item, so absolutely placed items work; the handle is a `<button>` moved by the keyboard.
+- **The autosave pattern** is `Subscription.make(name, model.edits, () => Stream.fromEffect(Effect.as(Effect.sleep("2 seconds"), …)))`, from Effect UI's own note editor in `ai-docs`.
+- **`@alchemy.run/cloudflare` beta.87's D1 client has `batch(statements)`,** which D1 runs as one transaction.
+
 ## Not yet verified
 
 - A Worker's `assets` with its own code first, on Cloudflare itself: run under `alchemy dev` only in M3 Part A. Check C3 of M3.
