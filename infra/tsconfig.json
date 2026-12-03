@@ -12,6 +12,9 @@
     },
     {
       "path": "../packages/core"
+    },
+    {
+      "path": "../apps/web"
     }
   ]
 }

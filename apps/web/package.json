@@ -10,6 +10,7 @@
     "#services/*": "./src/services/*.ts"
   },
   "exports": {
+    "./timeline": "./src/domain/timeline.ts",
     "./files": {
       "types": "./src/files.d.ts",
       "workerd": "./dist/ui/files.json",

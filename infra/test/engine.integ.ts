@@ -1,23 +1,27 @@
-import type { RunEvent } from "@aemeth/core";
+import type { RunEvent, ValidRecipe } from "@aemeth/core";
 import {
   AttentionResponse,
   CountsResponse,
   EventResponse,
   EventsResponse,
+  followsRecipe,
   Me,
   own,
+  RecipeWithBlocks,
   RunResponse,
   RunsPage,
   StartedResponse,
+  validate,
 } from "@aemeth/core";
 import { archiveText, replayArchive } from "@aemeth/engine";
 import { Planted, RecordResponse, StepMarks } from "@aemeth/engine/cloudflare";
+import { timelineOf } from "@aemeth/web/timeline";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { withProviders } from "@alchemy.run/test/Core";
 import * as Test from "@alchemy.run/test/Vitest";
 import * as d1 from "@distilled.cloud/cloudflare/d1";
 import { expect } from "@effect/vitest";
-import { Effect, Redacted, Result, Schedule, Schema, Stream } from "effect";
+import { Effect, Option, Redacted, Result, Schedule, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import Stack from "../alchemy.run";
 
@@ -458,6 +462,113 @@ test(
       (answer) => read(CountsResponse, answer),
     );
     expect(counts.counts.Succeeded).toBeGreaterThan(0);
+  }),
+);
+
+/** The recipe a run started with, as the UI reads it, validated by core as the UI does. */
+const validOfRun = (runId: string) =>
+  Effect.flatMap(
+    Effect.flatMap(call("GET", `/api/runs/${runId}/recipe`), (answer) =>
+      read(RecipeWithBlocks, answer),
+    ),
+    ({ recipe, blocks }) =>
+      Result.match(validate(recipe, blocks), {
+        onSuccess: Effect.succeed,
+        onFailure: (failure) =>
+          Effect.die(new Error(`The run's recipe does not validate: ${JSON.stringify(failure)}`)),
+      }),
+  );
+
+const runEnds = new Set<RunEvent["_tag"]>([
+  "RunSucceeded",
+  "RunFailed",
+  "RunCancelled",
+  "RunFlaggedForAttention",
+]);
+
+/** The run's log once it has ended, asked for every three seconds for up to two minutes. */
+const endedLog = (runId: string) =>
+  eventsOf(runId).pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced("3 seconds"),
+      until: (events) => runEnds.has(events.at(-1)?._tag ?? "RunStarted"),
+      times: 40,
+    }),
+  );
+
+/** A path entry, or a timeline row that is over, as one word. */
+const entryWord = (entry: { readonly phase: string; readonly step: string }, outcome: string) =>
+  `${entry.phase}/${entry.step}/${outcome}`;
+
+/** The UI's timeline of a log, which must be one: the rows that are over, and how each row stands. */
+const timelineWords = (valid: ValidRecipe, events: ReadonlyArray<RunEvent>) =>
+  Result.match(timelineOf(valid, events), {
+    onSuccess: (timeline) =>
+      Effect.succeed({
+        over: timeline.rows.flatMap((row) =>
+          row.standing._tag === "Over" ? [entryWord(row, row.standing.outcome)] : [],
+        ),
+        standings: timeline.rows.map((row) => `${row.step}:${row.standing._tag}`),
+        rows: timeline.rows,
+      }),
+    onFailure: (problem) =>
+      Effect.die(new Error(`The UI draws no timeline: ${JSON.stringify(problem)}`)),
+  });
+
+/** The path `followsRecipe` gives for an ended log, as words. */
+const takenWords = (valid: ValidRecipe, events: ReadonlyArray<RunEvent>) =>
+  Result.match(followsRecipe(valid, events), {
+    onSuccess: (path) =>
+      Option.match(path, {
+        onNone: () => Effect.die(new Error("followsRecipe gives no path for an ended run.")),
+        onSome: (taken) =>
+          Effect.succeed(taken.entries.map((entry) => entryWord(entry, entry.outcome))),
+      }),
+    onFailure: (left) =>
+      Effect.die(new Error(`The deployed run leaves its recipe: ${JSON.stringify(left)}`)),
+  });
+
+// M3's third criterion, on a deployed engine (M3 Part G1): the timeline the UI draws is computed
+// from the run's own log, read from the API, by core's functions, and it is the path
+// `followsRecipe` gives. Once at the gate, where what is over is the start of that path, and
+// once each way out of it.
+test(
+  "the UI's timeline of a deployed run is the path followsRecipe gives, at its gate and once it ends",
+  Effect.gen(function* () {
+    const approved = yield* start(0);
+    const denied = yield* start(0);
+    yield* until(approved, "WaitingForApproval", 2);
+    yield* until(denied, "WaitingForApproval", 2);
+    const valid = yield* validOfRun(approved);
+
+    const atGate = yield* timelineWords(valid, yield* eventsOf(approved));
+    expect(atGate.standings).toEqual(["work:Over", "ok:Current", "after:Ahead"]);
+
+    yield* approve(approved);
+    const deniedEvent = yield* Effect.flatMap(
+      call("POST", `/api/runs/${denied}/gates/ok/deny`),
+      (answer) => read(EventResponse, answer),
+    );
+    expect(deniedEvent.event).toMatchObject({ _tag: "ApprovalDenied", step: "ok" });
+
+    const paths = yield* Effect.forEach([approved, denied], (runId) =>
+      Effect.gen(function* () {
+        const events = yield* endedLog(runId);
+        const taken = yield* takenWords(valid, events);
+        const timeline = yield* timelineWords(valid, events);
+        // Every row is over, and the rows are the path, entry for entry.
+        expect(timeline.over).toEqual(taken);
+        expect(timeline.rows.length).toBe(taken.length);
+        return { taken, last: events.at(-1)?._tag };
+      }),
+    );
+    const [yes, no] = paths;
+    expect(yes?.last).toBe("RunSucceeded");
+    // What was over at the gate is the start of the path the approved run took.
+    expect(yes?.taken.slice(0, atGate.over.length)).toEqual(atGate.over);
+    // The two answers took two different paths.
+    expect(no?.taken).toContain("Main/ok/Denied");
+    expect(no?.taken).not.toEqual(yes?.taken);
   }),
 );
 
