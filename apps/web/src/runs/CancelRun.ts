@@ -51,7 +51,7 @@ export class RequestCancel extends Command.Service<RequestCancel>()("runs/Reques
 }
 
 /**
- * "Cancel run…" in a run's header, and its dialog (design decision 17, and "The run's page,
+ * "Cancel run" in a run's header, and its dialog (design decision 17, and "The run's page,
  * reviewed"): what a cancel would do, written by the page from the run's own timeline. While a
  * gate is open the button is quiet, since the gate is the decision at hand, and the dialog says
  * how a cancel differs from a denial.
@@ -101,7 +101,7 @@ export const CancelRunNoDeps = Html.component({
         .class(h.props.atGate ? "btn quiet" : "btn btn-danger-outline")
         .attr("type", "button")
         .on("click", CancelRunMessage.ClickedCancel())
-        .children("Cancel run…"),
+        .children("Cancel run"),
       ConfirmDialog(h, {
         open: stage._tag !== "Idle",
         title: refused === null ? "Cancel this run?" : "The cancel was not taken",

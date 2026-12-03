@@ -69,12 +69,12 @@ describe("the recipe list, in the app", () => {
           .expect(Locator.inside(preview, Locator.text("Checks · 5 hold on every path")))
           .toExist();
         yield* play
-          .expect(Locator.inside(preview, link("Start a run…")))
+          .expect(Locator.inside(preview, link("Start a run")))
           .toHaveAttribute("href", "/recipes?recipe=restore-drill&start=restore-drill");
         // Past the last row the selection stays; the one not built is reached from below.
         yield* play.press("ArrowDown");
         assert.strictEqual(history.current().url, "/recipes?recipe=artifacts-pipeline");
-        yield* play.expect(Locator.inside(preview, link("Start a run…"))).toBeAbsent();
+        yield* play.expect(Locator.inside(preview, link("Start a run"))).toBeAbsent();
         yield* play.press("ArrowUp");
         yield* play.press("Enter");
         assert.strictEqual(history.current().url, "/recipes/restore-drill");

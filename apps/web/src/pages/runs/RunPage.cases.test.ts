@@ -25,8 +25,8 @@ describe("a run's page, in each state", () => {
     readonly [keyof typeof cases, state: string, line: RegExp, corner: string | null]
   > = [
     ["notStarted", "Not started", /^The run has not started\.$/u, null],
-    ["running", "Running", /^Running restore, step 3 of 6\. Nothing to do\.$/u, "Cancel run…"],
-    ["waitingForApproval", "Waiting for approval", /^Waiting at approve for /u, "Cancel run…"],
+    ["running", "Running", /^Running restore, step 3 of 6\. Nothing to do\.$/u, "Cancel run"],
+    ["waitingForApproval", "Waiting for approval", /^Waiting at approve for /u, "Cancel run"],
     ["undoing", "Undoing", /Undoing what succeeded, in reverse order: 0 of 2 done\.$/u, null],
     [
       "finishing",
@@ -37,7 +37,7 @@ describe("a run's page, in each state", () => {
     ["succeeded", "Succeeded", /^Done in /u, null],
     ["failed", "Failed", /^verify failed: Broke\./u, null],
     ["canceled", "Canceled", /^Canceled by cory@example\.com\./u, null],
-    ["needsAttention", "Needs attention", /cleanup failed: destroyTemp/u, "Acknowledge…"],
+    ["needsAttention", "Needs attention", /cleanup failed: destroyTemp/u, "Acknowledge"],
   ];
   for (const [name, state, line, corner] of each) {
     it.effect(`${String(name)}: says "${state}", its line, and what the corner offers`, () =>
@@ -48,7 +48,7 @@ describe("a run's page, in each state", () => {
         yield* play
           .expect(Locator.inside(Locator.tag("header"), Locator.tag("p")))
           .toHaveText(line);
-        for (const button of ["Cancel run…", "Acknowledge…"]) {
+        for (const button of ["Cancel run", "Acknowledge"]) {
           const found = play.expect(HtmlLocator.role("button", { name: button }));
           yield* button === corner ? found.toExist() : found.toBeAbsent();
         }
@@ -67,13 +67,13 @@ describe("a run's page, in each state", () => {
       const taken = yield* HtmlPlay.fromCase(need(cases.acknowledged));
       yield* taken.expect(says("acknowledged")).toExist();
       yield* taken.expect(Locator.text("Deleted the database by hand.")).toExist();
-      yield* taken.expect(HtmlLocator.role("button", { name: "Acknowledge…" })).toBeAbsent();
+      yield* taken.expect(HtmlLocator.role("button", { name: "Acknowledge" })).toBeAbsent();
       const items = yield* HtmlPlay.fromCase(need(cases.overManyItems));
       yield* items.expect(Locator.text("1 of 5")).toExist();
       yield* items.expect(Locator.text("1 not started")).toExist();
       const handling = yield* HtmlPlay.fromCase(need(cases.handlingAFailure));
       yield* handling.expect(says("handling a failure")).toExist();
-      yield* handling.expect(HtmlLocator.role("button", { name: "Cancel run…" })).toBeAbsent();
+      yield* handling.expect(HtmlLocator.role("button", { name: "Cancel run" })).toBeAbsent();
       const skipped = yield* HtmlPlay.fromCase(need(cases.failedUndoSkipped));
       yield* skipped.expect(says("undo skipped by the recipe")).toExist();
       const log = yield* HtmlPlay.fromCase(need(cases.asItsEventLog));

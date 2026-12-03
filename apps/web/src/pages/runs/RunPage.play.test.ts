@@ -89,22 +89,22 @@ describe("a run's page, in the app", () => {
         yield* TestClock.setTime(now);
         const play = yield* HtmlPlay.make(App, props);
         yield* play.expect(gate).toExist();
-        // Nothing is checked until the person checks it.
-        yield* play.expect(button("Approve, nothing checked…")).toExist();
+        // Nothing is checked until the person checks it, and until then Approve is unavailable.
+        yield* play.expect(button("Approve")).toBeDisabled();
         yield* play.click(HtmlLocator.role("checkbox", { name: /^stack-14/u }));
         yield* play.click(HtmlLocator.role("checkbox", { name: /^stack-16/u }));
         yield* play.expect(Locator.text("stacks · 2 of 5 checked")).toExist();
         // The timeline counts what is checked, and marks what the answer in focus would start.
         yield* play.expect(Locator.text("2 of 10 checked", { exact: false })).toExist();
-        yield* play.focus(button("Approve 2 items…"));
+        yield* play.focus(button("Approve"));
         yield* play.expect(Locator.text("marked: what approving would start")).toExist();
         yield* play.expect(Locator.text("2 of 5 stacks · would run")).toExist();
         yield* play.expect(Locator.text("0 of 5 orphans, nothing to do · would run")).toExist();
-        yield* play.focus(button("Deny…"));
+        yield* play.focus(button("Deny"));
         yield* play.expect(Locator.text("marked: what denying would do")).toExist();
         yield* play.expect(Locator.text("would not run")).toExist();
         // The button opens a dialog and commits nothing; the way back has the focus.
-        yield* play.click(button("Approve 2 items…"));
+        yield* play.click(button("Approve"));
         const dialog = HtmlLocator.role("alertdialog", { name: "Approve 2 items?" });
         yield* play.expect(dialog).toExist();
         yield* play
@@ -146,15 +146,16 @@ describe("a run's page, in the app", () => {
     return Effect.gen(function* () {
       yield* TestClock.setTime(now);
       const play = yield* HtmlPlay.make(App, props);
-      yield* play.click(button("Deny…"));
-      yield* play
-        .expect(HtmlLocator.role("alertdialog", { name: "Deny this approval?" }))
-        .toExist();
+      // The panel's button and the dialog's share a name: the one that confirms is the dialog's.
+      const asked = HtmlLocator.role("alertdialog", { name: "Deny this approval?" });
+      const confirm = Locator.inside(asked, button("Deny"));
+      yield* play.click(button("Deny"));
+      yield* play.expect(asked).toExist();
       state.refuseWrites = {
         status: 409,
         body: { error: "ApprovalRefused", reason: "AlreadyAnswered", step: "approve" },
       };
-      yield* play.click(button("Deny"));
+      yield* play.click(confirm);
       yield* play
         .expect(
           Locator.text("This gate was already answered, by someone else or with other values."),
@@ -162,8 +163,8 @@ describe("a run's page, in the app", () => {
         .toExist();
       state.refuseWrites = null;
       yield* play.click(button("Close"));
-      yield* play.click(button("Deny…"));
       yield* play.click(button("Deny"));
+      yield* play.click(confirm);
       yield* play.expect(gate).toBeAbsent();
       yield* play.expect(Locator.inside(header, Locator.text("Denied by"))).toExist();
     }).pipe(Effect.scoped, Effect.provide(appAt(run.runId, state)));
@@ -175,7 +176,7 @@ describe("a run's page, in the app", () => {
     return Effect.gen(function* () {
       yield* TestClock.setTime(now);
       const play = yield* HtmlPlay.make(App, props);
-      yield* play.click(button("Cancel run…"));
+      yield* play.click(button("Cancel run"));
       const dialog = HtmlLocator.role("alertdialog", { name: "Cancel this run?" });
       yield* play
         .expect(Locator.inside(dialog, Locator.text("In Finally, ")))
@@ -185,7 +186,7 @@ describe("a run's page, in the app", () => {
       yield* play.click(button("Cancel the run"));
       yield* play.expect(Locator.inside(header, Locator.text("cancel requested"))).toExist();
       // A cancel is asked once: the corner offers no second one.
-      yield* play.expect(button("Cancel run…")).toBeAbsent();
+      yield* play.expect(button("Cancel run")).toBeAbsent();
       assert.deepStrictEqual(state.posted, [
         { path: `/api/runs/${run.runId}/cancel`, body: undefined },
       ]);
@@ -203,9 +204,11 @@ describe("a run's page, in the app", () => {
         yield* play.expect(HtmlLocator.role("alert")).toExist();
         yield* play.expect(Locator.text("database-")).toBeAbsent();
         assert.strictEqual(play.root.head().title, "(1) Restore drill · run a77ent · Aemeth");
-        yield* play.click(button("Acknowledge…"));
-        // A note is required.
         yield* play.click(button("Acknowledge"));
+        // The run's button and the dialog's share a name: the one that confirms is the dialog's.
+        const confirm = Locator.inside(HtmlLocator.role("alertdialog"), button("Acknowledge"));
+        // A note is required.
+        yield* play.click(confirm);
         yield* play
           .expect(Locator.text("Say what was done: the note is the record of it."))
           .toExist();
@@ -214,8 +217,8 @@ describe("a run's page, in the app", () => {
           HtmlLocator.role("textbox", { name: /What was done/u }),
           "Deleted it by hand.",
         );
-        yield* play.click(button("Acknowledge"));
-        yield* play.expect(button("Acknowledge…")).toBeAbsent();
+        yield* play.click(confirm);
+        yield* play.expect(button("Acknowledge")).toBeAbsent();
         yield* play.expect(Locator.text('"Deleted it by hand."')).toExist();
         assert.deepStrictEqual(state.posted, [
           { path: `/api/runs/${run.runId}/acknowledge`, body: { note: "Deleted it by hand." } },
@@ -335,7 +338,7 @@ describe("a run's page, in the app", () => {
         yield* TestClock.setTime(now);
         const play = yield* HtmlPlay.make(App, props);
         yield* play.click(HtmlLocator.role("checkbox", { name: /^stack-14/u }));
-        yield* play.click(button("Deny…"));
+        yield* play.click(button("Deny"));
         const dialog = HtmlLocator.role("alertdialog", { name: "Deny this approval?" });
         yield* play.expect(dialog).toExist();
         state.refuse = unavailable;
@@ -400,10 +403,10 @@ describe("a run's page, in the app", () => {
           Locator.text("Cannot acknowledge yet: the list of runs has not caught up with this run."),
         )
         .toExist();
-      yield* play.expect(button("Acknowledge…")).toBeAbsent();
+      yield* play.expect(button("Acknowledge")).toBeAbsent();
       state.runs = row === null ? [] : [row];
       yield* TestClock.adjust("5 seconds");
-      yield* play.expect(button("Acknowledge…")).toExist();
+      yield* play.expect(button("Acknowledge")).toExist();
     }).pipe(Effect.scoped, Effect.provide(appAt(run.runId, state)));
   });
 });

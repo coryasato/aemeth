@@ -65,7 +65,7 @@ const select = (route: typeof RecipesRoute.Type, recipe: RecipeId) => [
 /**
  * The recipe list (design decision 46): each recipe the engine is deployed with, with its version,
  * its last run, when it last succeeded and how many runs it has had, in two groups, those ready to
- * run and those whose blocks are not built. "Start…" opens the start panel on it. Its preview
+ * run and those whose blocks are not built. "Start" opens the start panel on it. Its preview
  * (design decision 62) answers whether to open it: its last six runs, its steps, what a run
  * touches, its checks and its inputs. The selected recipe is the URL's.
  */
@@ -228,7 +228,7 @@ const RecipeListPageNoDeps = Html.component({
                   href: AppRoute.print(withStart(route, recipe.id)),
                   "aria-label": `Start a run of ${recipe.title}`,
                 })
-                .children("Start…")
+                .children("Start")
             : h.span.class("r-start"),
         );
     };
@@ -373,7 +373,7 @@ const RecipePreview = <M>(
             .attr("href", AppRoute.Recipe.href({ params: { recipeId: recipe.id } }))
             .children("Open"),
           recipe.runnable
-            ? h.a.class("btn small").attr("href", options.start).children("Start a run…")
+            ? h.a.class("btn small").attr("href", options.start).children("Start a run")
             : null,
           h.button
             .class("iconbtn")

@@ -78,19 +78,17 @@ describe("GatePanel", () => {
   );
 
   it.effect(
-    "approves nothing when nothing is checked: an answer, not a refusal (design decision 65)",
+    "will not approve while nothing is checked, and a denial is still asked for (design decision 84)",
     () =>
       Effect.gen(function* () {
         const s = yield* Story.make(GatePanelNoDeps, propsWith([]));
-        s.send(GatePanelMessage.ClickedApprove())
-          .send(GatePanelMessage.ClickedConfirm())
-          .expectExact(ApproveGate);
-        assert.deepStrictEqual(s.pending[0]?.command.args, {
-          runId: run.runId,
-          step,
-          outputs: { approvedStacks: [], approvedOrphans: [] },
-        });
-        s.resolve(ApproveGate, refused);
+        s.send(GatePanelMessage.ClickedApprove()).send(GatePanelMessage.ClickedConfirm());
+        assert.deepStrictEqual(s.model.stage, { _tag: "Choosing" });
+        assert.lengthOf(s.pending, 0);
+        s.send(GatePanelMessage.ClickedDeny());
+        assert.deepStrictEqual(s.model.stage, { _tag: "Confirming", decision: "Deny" });
+        s.send(GatePanelMessage.ClickedConfirm()).expectExact(DenyGate);
+        s.resolve(DenyGate, refused);
         assert.deepStrictEqual(s.model.stage, {
           _tag: "Refused",
           refusal: { error: "ApprovalRefused", reason: "AlreadyAnswered", step },
@@ -150,7 +148,9 @@ describe("GatePanel", () => {
       });
       // The search closed: the rule holds for a story of any length.
       assert.isTrue(closed);
-      assert.isAbove(states, 4);
+      // Choosing, refused, and confirming and sending each answer; with nothing checked, only a
+      // denial can be asked for.
+      assert.strictEqual(states, checked.length === 0 ? 4 : 6);
     }
   });
 });

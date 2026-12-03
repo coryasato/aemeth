@@ -484,7 +484,7 @@ const StartFormNoDeps = Html.component({
                 h.option
                   .attr("value", "")
                   .selected(text === "")
-                  .children("Choose…"),
+                  .children("Choose"),
                 h.option
                   .attr("value", "true")
                   .selected(text === "true")

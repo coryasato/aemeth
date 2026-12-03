@@ -27,7 +27,7 @@ The design session before M3 designed the run view and the builder on Effect UI 
 ### Decisions a person makes
 
 - **A shortcut opens a decision and never makes it.** Approve, deny, cancel, acknowledge and publish are each confirmed where their consequences are shown, with the safe choice in focus (17).
-- **A gate's list starts with nothing checked,** and approving with nothing checked is allowed and is a success (39, 65). A denial means the run should not go on.
+- **A gate's list starts with nothing checked,** and Approve is unavailable until something is checked (39, 84; design decision 65, which allowed it, is overturned). A denial means the run should not go on.
 - **What an answer would do is shown before it is given:** on the gate, and marked on the timeline while Approve or Deny has the focus (28, 81). A run's page never mixes what happened with what is about to be done.
 
 ### Layout

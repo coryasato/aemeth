@@ -115,11 +115,15 @@ const filtered = (list: GateList, text: string) => {
     : list.items.filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(needle));
 };
 
+/** How many of a gate's listed items are checked. */
+const checkedCount = (lists: ReadonlyArray<GateList>, checked: ReadonlyArray<string>) =>
+  lists.reduce((sum, list) => sum + checkedOf(list, checked).length, 0);
+
 /**
- * An open gate, across its run's page (design decisions 28, 39, 65 and 81): what is to be
+ * An open gate, across its run's page (design decisions 28, 39, 81 and 84): what is to be
  * approved, what each answer will do, and the two buttons, each of which opens a dialog and
- * commits nothing by itself. Nothing is checked until the person checks it, and approving
- * nothing is an answer.
+ * commits nothing by itself. Nothing is checked until the person checks it, and a gate with
+ * lists cannot be approved until something is checked.
  */
 export const GatePanelNoDeps = Html.component({
   name: "GatePanel",
@@ -169,8 +173,10 @@ export const GatePanelNoDeps = Html.component({
           ),
     UpdatedFilter: ($, { output, text }) =>
       $.evolve({ filters: (filters) => ({ ...filters, [output]: text }) }),
+    // A gate with lists is approved only with something checked (design decision 84).
     ClickedApprove: ($) =>
-      $.model.stage._tag === "Choosing"
+      $.model.stage._tag === "Choosing" &&
+      ($.props.lists.length === 0 || checkedCount($.props.lists, $.props.checked) > 0)
         ? $.evolve({ stage: GateStage.Confirming({ decision: "Approve" }) })
         : $.model,
     ClickedDeny: ($) =>
@@ -215,14 +221,8 @@ export const GatePanelNoDeps = Html.component({
   view: (h, model) => {
     const { props } = h;
     const { stage } = model;
-    const count = props.lists.reduce((sum, list) => sum + checkedOf(list, props.checked).length, 0);
-    const shown = props.lists.reduce((sum, list) => sum + list.items.length, 0);
+    const count = checkedCount(props.lists, props.checked);
     const choosing = props.lists.length > 0;
-    const approveLabel = !choosing
-      ? "Approve…"
-      : count === 0
-        ? "Approve, nothing checked…"
-        : `Approve ${count} ${count === 1 ? "item" : "items"}…`;
     const decision =
       stage._tag === "Confirming" || stage._tag === "Submitting" ? stage.decision : null;
     const sending = stage._tag === "Submitting";
@@ -239,9 +239,7 @@ export const GatePanelNoDeps = Html.component({
       if (decision === "Deny") {
         return [
           ...props.ifDenied.lines.map((line) => Sentence(h, line)),
-          h.p
-            .class("prose")
-            .children("Deny when this run should not go on, not to keep everything."),
+          h.p.class("prose").children("Deny when this run should not go on."),
           h.p
             .class("prose muted")
             .children(
@@ -253,13 +251,7 @@ export const GatePanelNoDeps = Html.component({
       return [
         h.p
           .class("prose")
-          .children(
-            !choosing
-              ? `You are approving${as}.`
-              : count === 0
-                ? `You are approving${as}, that none of the ${shown} listed is acted on.`
-                : `You are approving${as}:`,
-          ),
+          .children(!choosing ? `You are approving${as}.` : `You are approving${as}:`),
         picked.length === 0
           ? null
           : h.ul.class("plain picked").children(
@@ -305,15 +297,16 @@ export const GatePanelNoDeps = Html.component({
                 .on("focus", GatePanelMessage.ConsideredDeny())
                 .on("blur", GatePanelMessage.LeftAnswers())
                 .on("pointerenter", GatePanelMessage.ConsideredDeny())
-                .children("Deny…"),
+                .children("Deny"),
               h.button
                 .class("btn btn-primary")
                 .attr("type", "button")
+                .disabled(choosing && count === 0)
                 .on("click", GatePanelMessage.ClickedApprove())
                 .on("focus", GatePanelMessage.ConsideredApprove())
                 .on("blur", GatePanelMessage.LeftAnswers())
                 .on("pointerenter", GatePanelMessage.ConsideredApprove())
-                .children(h.span.class("btn-label").children(approveLabel)),
+                .children(h.span.class("btn-label").children("Approve")),
             ),
         ),
         h.div.class(choosing ? "gate" : "gate one").children(
@@ -455,9 +448,7 @@ export const GatePanelNoDeps = Html.component({
                 ? "Deny this approval?"
                 : !choosing
                   ? "Approve?"
-                  : count === 0
-                    ? "Approve, with nothing checked?"
-                    : `Approve ${count} ${count === 1 ? "item" : "items"}?`,
+                  : `Approve ${count} ${count === 1 ? "item" : "items"}?`,
           back: stage._tag === "Refused" ? "Close" : "Go back",
           closed: GatePanelMessage.RequestedCloseConfirm(),
           body: dialogBody(),

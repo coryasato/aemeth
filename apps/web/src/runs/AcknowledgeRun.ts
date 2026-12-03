@@ -58,7 +58,7 @@ export class WriteAcknowledgment extends Command.Service<WriteAcknowledgment>()(
 const sendable = (note: string): boolean => Schema.is(AcknowledgmentNote)(note);
 
 /**
- * "Acknowledge…" on a run that needs attention, and its dialog (design decisions 22 and 66):
+ * "Acknowledge" on a run that needs attention, and its dialog (design decisions 22 and 66):
  * a note of what was done, required, so that the record does not end at "may still exist". The
  * run stays as it is and leaves "Needs you".
  */
@@ -115,7 +115,7 @@ export const AcknowledgeRunNoDeps = Html.component({
         .class("btn")
         .attr("type", "button")
         .on("click", AcknowledgeRunMessage.ClickedAcknowledge())
-        .children("Acknowledge…"),
+        .children("Acknowledge"),
       ConfirmDialog(h, {
         open: stage._tag !== "Idle",
         title: refused === null ? "Acknowledge this run?" : "The run was not acknowledged",

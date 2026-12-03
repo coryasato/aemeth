@@ -340,9 +340,9 @@ export const GatePanelNoDeps = Html.component({
             ...$.props.lists.filter((each) => each.name === list).flatMap((each) => each.items.map((item) => `${list}/${item.key}`))
           ]
         }),
-    // Approving with nothing checked is allowed: it approves that nothing is acted on (design decision 65).
+    // A gate with lists is approved only with something checked (design decision 84).
     ClickedApprove: ($) =>
-      $.model.stage._tag === "Choosing"
+      $.model.stage._tag === "Choosing" && ($.props.lists.length === 0 || checkedCount($.props) > 0)
         ? $.evolve({ stage: GateStage.Confirming({ decision: "Approve" }) })
         : $.model,
     ClickedDeny: ($) =>
