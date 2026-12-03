@@ -28,20 +28,6 @@ export class Blocks extends Context.Service<
 }
 
 /**
- * The recipe documents a run can be started from, by id. In M2 these are the files bundled with
- * the Worker. A run keeps the document it started with (M2 decision 17), so this is read once
- * per run.
- */
-export class Recipes extends Context.Service<
-  Recipes,
-  {
-    readonly find: (id: string) => Effect.Effect<unknown>;
-    /** Every document, in the order the recipe list shows them. */
-    readonly list: Effect.Effect<ReadonlyArray<unknown>>;
-  }
->()("@aemeth/engine/Recipes") {}
-
-/**
  * Aemeth's own resources, as this engine knows them (M3 Part F4): its stage's index, archive and
  * Worker, and on production staging's too. The UI marks a value that is one of them.
  */

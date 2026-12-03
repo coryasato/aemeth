@@ -1,7 +1,7 @@
 import { Equal, Result, Schema } from "effect";
 import type { BlockSpec } from "../BlockSpec";
 import type { DataType } from "../DataType";
-import type { BlockId, Name, Version } from "../ids";
+import type { BlockId, Name, RecipeId, Version } from "../ids";
 import { namesOf, own, StepId } from "../ids";
 import type { Binding, EdgeTarget, ForEach, InvariantRef, Outcome, Recipe, Step } from "../Recipe";
 import { isSuccess } from "../validate/model";
@@ -114,6 +114,27 @@ const referenced = (recipe: Recipe): ReadonlyArray<StepId> => {
  */
 export const nextStepId = (recipe: Recipe): StepId =>
   firstFree([...recipe.nodes.map((node) => node.id), ...referenced(recipe)]);
+
+/**
+ * A recipe with no steps, as a new draft starts (M4, "Where recipes live"): version 1, its
+ * description the title's text, and its `start` the id the first step added will take. It
+ * decodes as a recipe and does not hold until it has a step.
+ */
+export const emptyRecipe = (id: RecipeId, title: string): Recipe => ({
+  format: 1,
+  id,
+  // 1 is a `Version` without being decoded.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  version: 1 as Version,
+  title,
+  description: title,
+  start: numbered(1),
+  inputs: {},
+  nodes: [],
+  edges: [],
+  finally: [],
+  invariants: [],
+});
 
 /**
  * The recipe with its graph written from `graph`: `start`, the steps in the list's order, the

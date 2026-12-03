@@ -5,6 +5,8 @@
 // document that does not decode, or a recipe that does not resolve, should fail the test that
 // wrote it, there and then.
 export * from "./build";
+export type { Answered, Asked } from "./builderScript";
+export { builderScript, playScript } from "./builderScript";
 export { generatedCatalog } from "./generate";
 export * from "./play";
 export { checkPrefixes } from "./progress";

@@ -28,6 +28,9 @@ import { layer as engineLayer, Waker } from "../Engine";
 import type { RunRow } from "../RunIndex";
 import { RunIndex } from "../RunIndex";
 import { makeMemoryIndex } from "./memoryIndex";
+import type { RecipeRows } from "./memoryRecipes";
+import { hold, makeMemoryRecipes, noRecipes } from "./memoryRecipes";
+import { RecipeStore, storeOf } from "../RecipeStore";
 import type { Fact, RunNotFound } from "../RunLog";
 import { isFinal, layerMemory, RunLog } from "../RunLog";
 import { RunWorkflow, RunWorkflowLayer } from "../RunWorkflow";
@@ -38,7 +41,6 @@ import {
   d1Offer,
   offer,
   r2Offer,
-  Recipes,
   runRecordOffer,
   secretsOffer,
 } from "../services";
@@ -165,7 +167,7 @@ const blocks: ReadonlyArray<Block> = [
           RunLog,
           Blocks,
           BlockServices,
-          Recipes,
+          RecipeStore,
           Waker,
           WorkflowEngine.WorkflowEngine,
         ].flatMap((service) => (context.mapUnsafe.has(service.key) ? [service.key] : []));
@@ -212,8 +214,15 @@ export type Kit = {
   wakesToLose: number;
   /** How many wakes the engine has asked for, lost or not. */
   wakes: number;
-  /** The recipe documents a run can be started from. */
-  readonly recipes: Map<string, unknown>;
+  /**
+   * Gives the engine a document as a published version of the recipe `id`: at the document's
+   * own number, or as version 1 if it has none. The same number again replaces it.
+   */
+  readonly recipes: { readonly set: (id: string, document: unknown) => void };
+  /** The recipes' tables: every version, draft and count of revisions. */
+  readonly recipeRows: RecipeRows;
+  /** The recipe files the engine imports before it first reads its recipes. */
+  recipeFiles: ReadonlyArray<unknown>;
   /** The archive: every object written, by key. */
   readonly archive: Map<string, string>;
   /** How many writes to the archive were asked for, refused or not. */
@@ -250,7 +259,7 @@ export const fitting = (blockId: string): BlockOutputs => {
 export const failWith = (reason: string, retryable = false): Effect.Effect<never, BlockFailed> =>
   Effect.fail(new BlockFailed({ reason, message: `${reason} happened.`, retryable }));
 
-const makeKit = (): Kit => ({
+const makeKit = (recipeRows: RecipeRows = noRecipes()): Kit => ({
   executions: [],
   spans: [],
   touched: 0,
@@ -258,7 +267,9 @@ const makeKit = (): Kit => ({
   onAppend: (_fact, _key, append) => append,
   wakesToLose: 0,
   wakes: 0,
-  recipes: new Map(),
+  recipes: { set: (id, document) => hold(recipeRows, id, document) },
+  recipeRows,
+  recipeFiles: [],
   archive: new Map(),
   archiveWrites: 0,
   index: new Map(),
@@ -431,12 +442,12 @@ const layerOf = (kit: Kit) => {
       }),
     ),
   ).pipe(Layer.provide(Waker.layer));
-  const recipes = Layer.succeed(
-    Recipes,
-    Recipes.of({
-      find: (id) => Effect.sync(() => kit.recipes.get(id)),
-      list: Effect.sync(() => [...kit.recipes.values()]),
-    }),
+  // The files are read when the store is first asked, so a test sets them before it calls.
+  const recipes = Layer.effect(RecipeStore)(
+    storeOf(
+      makeMemoryRecipes(kit.recipeRows),
+      Effect.sync(() => kit.recipeFiles),
+    ),
   );
   return Layer.mergeAll(engineLayer, RunWorkflowLayer).pipe(
     Layer.provideMerge(Layer.mergeAll(waker, services)),
@@ -664,7 +675,7 @@ export const withEngine = <A, E>(
     | RunLog
     | Blocks
     | Catalog
-    | Recipes
+    | RecipeStore
     | Archive
     | RunIndex
     | WorkflowEngine.WorkflowEngine

@@ -19,6 +19,7 @@ import { accessCheckOf, callerOf, certsOf } from "../caller";
 import { layer as engineLayer, Waker } from "../Engine";
 import { makeD1Rest } from "../D1Rest";
 import { makeR2Rest } from "../R2Rest";
+import { RecipeStore, storeOf } from "../RecipeStore";
 import { RunIndex } from "../RunIndex";
 import { RunWorkflowLayer } from "../RunWorkflow";
 import type { FileAnswer, UiFile } from "../serving";
@@ -31,13 +32,12 @@ import {
   d1Offer,
   Own,
   r2Offer,
-  Recipes,
   runRecordOffer,
   secretsOffer,
 } from "../services";
 import { faultyDrill, fixtureApi, fixtureBlocks, fixtureRecipes } from "./fixtures";
 import type { WithHost } from "./records";
-import { archiveOn, indexOn } from "./records";
+import { archiveOn, indexOn, recipesOn } from "./records";
 import { ArchiveBucket, CiToken, currentStage, Index } from "./resources";
 import { layerRunLog, RunLogEntity, RunLogEntityLayer } from "./RunLogEntity";
 import { ownOf, ownVariables } from "./stages";
@@ -307,13 +307,9 @@ export default class EngineWorker extends Cloudflare.Worker<EngineWorker>()(
     const index = indexOn(database, withHost);
     const services = Layer.mergeAll(
       Blocks.layer(blocks),
-      Layer.succeed(
-        Recipes,
-        Recipes.of({
-          find: (id) => Effect.sync(() => recipes.find((each) => each.id === id)),
-          list: Effect.succeed(recipes),
-        }),
-      ),
+      // The bundled files are written as versions when this isolate first needs a recipe, and
+      // from then on the tables are what a run starts on (M4 decision 1).
+      Layer.effect(RecipeStore)(storeOf(recipesOn(database, withHost), Effect.succeed(recipes))),
       Layer.succeed(Catalog, Catalog.of({ specs: catalog })),
       Layer.succeed(Own, Own.of({ resources: ownOf(textOf) })),
       Layer.succeed(Archive, archive),

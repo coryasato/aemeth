@@ -14,11 +14,9 @@ import {
 } from "@aemeth/core";
 import { database, edge, failed, fromRecipe, list, recipe, step } from "@aemeth/core/testing";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { TestClock } from "effect/testing";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import { api, Caller } from "./Api";
-import { Own } from "./services";
+import { call } from "./testing/call";
 import { failWith, finished, fitting, indexed, settle, waiting, withEngine } from "./testing/kit";
 import type { Kit } from "./testing/kit";
 
@@ -44,44 +42,6 @@ const gated: Recipe = recipe({
 
 const target = { kind: "test.database", id: "db-1" };
 const decodeEvents = Schema.decodeUnknownEffect(EventsResponse);
-
-type Answer = { readonly status: number; readonly body: any };
-
-/** One request to the API, as Access would hand it over: with the caller it named, or none. */
-const call = (
-  method: string,
-  path: string,
-  options: {
-    readonly as?: string | undefined;
-    readonly body?: unknown;
-    readonly text?: string;
-    readonly own?: ReadonlyArray<OwnResource>;
-  } = {},
-) =>
-  Effect.gen(function* () {
-    const text =
-      options.text ?? (options.body === undefined ? undefined : JSON.stringify(options.body));
-    const request = HttpServerRequest.fromWeb(
-      new Request(`https://engine.example${path}`, {
-        method,
-        body: text ?? null,
-      }),
-    );
-    const response = yield* api.pipe(
-      Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-      Effect.provideService(
-        Caller,
-        Caller.of({ identity: Effect.succeed(Option.fromUndefinedOr(options.as)) }),
-      ),
-      Effect.provideService(Own, Own.of({ resources: options.own ?? [] })),
-    );
-    const web = HttpServerResponse.toWeb(response);
-    const answer: Answer = {
-      status: web.status,
-      body: yield* Effect.promise(() => web.json()),
-    };
-    return answer;
-  });
 
 const started = (kit: Kit) =>
   Effect.gen(function* () {
@@ -262,8 +222,17 @@ describe("the API", () => {
           ["GET", "/api/nothing"],
           ["PUT", "/api/runs"],
           ["POST", "/api/me"],
-          ["POST", "/api/recipes"],
+          ["PUT", "/api/recipes"],
+          ["DELETE", "/api/recipes/gated"],
           ["GET", "/api/recipes/gated/more"],
+          ["GET", "/api/recipes/gated/versions/1/more"],
+          ["POST", "/api/recipes/gated/versions"],
+          ["PATCH", "/api/recipes/gated/draft"],
+          ["GET", "/api/recipes/gated/draft/more"],
+          ["GET", "/api/recipes/gated/publish"],
+          ["POST", "/api/recipes/gated/publish/now"],
+          ["POST", "/api/blocks"],
+          ["GET", "/api/blocks/t.act"],
           ["GET", "/api/runs/00000000000000000000000000/recipe/more"],
           ["POST", "/api/runs/00000000000000000000000000/recipe"],
           ["GET", "/api/runs/00000000000000000000000000/acknowledge"],

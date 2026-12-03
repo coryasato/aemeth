@@ -4,6 +4,8 @@ import { Reactivity } from "effect/reactivity";
 import type { SqlClient } from "effect/sql";
 import runsSql from "../../migrations/0001_runs.sql?raw";
 import listsSql from "../../migrations/0002_lists.sql?raw";
+import recipesSql from "../../migrations/0003_recipes.sql?raw";
+import type { TablesSql } from "../RecipeStoreSql";
 import { IndexFailed } from "../RunIndex";
 import type { IndexQuery } from "../RunIndexSql";
 
@@ -21,6 +23,7 @@ export const statementsOf = (sql: string): ReadonlyArray<string> =>
 export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   statementsOf(runsSql),
   statementsOf(listsSql),
+  statementsOf(recipesSql),
 ];
 
 /** Runs statements on the database, as a migration or someone writing by hand would. */
@@ -44,5 +47,14 @@ export const sqliteIndex = (upTo = migrations.length) =>
       sql
         .unsafe<object>(statement, params)
         .pipe(Effect.mapError((error) => new IndexFailed({ message: String(error) })));
-    return { sql, query };
+    // As D1's `batch`: every statement, in order, in one transaction.
+    const batch: TablesSql["batch"] = (statements) =>
+      sql
+        .withTransaction(
+          Effect.forEach(statements, ({ params, statement }) =>
+            sql.unsafe<object>(statement, params),
+          ),
+        )
+        .pipe(Effect.mapError((error) => new IndexFailed({ message: String(error) })));
+    return { sql, query, batch };
   });

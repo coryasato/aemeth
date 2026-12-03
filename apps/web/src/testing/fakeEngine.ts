@@ -1,14 +1,31 @@
 import type {
+  BlockCatalog,
   Me,
-  RecipeResponse,
-  RecipeSummary,
+  Recipe,
   RecipeWithBlocks,
   Refusal,
   RunEvent,
   RunSummary,
+  VersionSummary,
 } from "@aemeth/core";
-import { inputProblems, RunEvent as RunEventSchema, Values } from "@aemeth/core";
-import { Effect, Layer, Option, Schema } from "effect";
+import {
+  CreateRequest,
+  Draft,
+  emptyRecipe,
+  inputProblems,
+  isPublished,
+  PublishRequest,
+  RecipeResponse,
+  RecipeSummary,
+  Revision,
+  RunEvent as RunEventSchema,
+  SaveDraftRequest,
+  validate,
+  Values,
+  Version,
+  VersionSummary as VersionSummarySchema,
+} from "@aemeth/core";
+import { Effect, Layer, Option, Result, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 /**
@@ -19,9 +36,24 @@ export type EngineState = {
   me: Me;
   runs: Array<RunSummary>;
   attention: Array<RunSummary>;
+  /**
+   * The recipes that have a version, and whatever else a test lists. A recipe that has a draft
+   * in `drafts` is listed with it, and one that has only that is listed as only a draft.
+   */
   recipes: ReadonlyArray<RecipeSummary>;
-  /** What `GET /api/recipes/:id` answers, by the recipe's id. */
+  /** What `GET /api/recipes/:id` answers, by the recipe's id: its latest version. */
   recipeFiles: Map<string, RecipeResponse>;
+  /** What `GET /api/blocks` answers: what a draft is validated against at publish. */
+  catalog: BlockCatalog;
+  /** Each recipe's draft, by the recipe's id. */
+  drafts: Map<string, Draft>;
+  /**
+   * The versions of each recipe published here, oldest first. A recipe that is only in
+   * `recipeFiles` has that one version.
+   */
+  versions: Map<string, ReadonlyArray<Held>>;
+  /** The last revision given to a draft of each recipe: it never restarts. */
+  revisions: Map<string, number>;
   events: Map<string, ReadonlyArray<RunEvent>>;
   /** The recipe each run started with, by the run's id. */
   runRecipes: Map<string, RecipeWithBlocks>;
@@ -38,12 +70,19 @@ export type EngineState = {
   now: number;
 };
 
+/** One published version: its line in the list of versions, and what reading it answers. */
+type Held = { readonly summary: VersionSummary; readonly answer: RecipeResponse };
+
 export const engineState = (overrides: Partial<EngineState> = {}): EngineState => ({
   me: { actor: "cory@example.com", kind: "Person", own: [] },
   runs: [],
   attention: [],
   recipes: [],
   recipeFiles: new Map(),
+  catalog: { blocks: [] },
+  drafts: new Map(),
+  versions: new Map(),
+  revisions: new Map(),
   events: new Map(),
   runRecipes: new Map(),
   posted: [],
@@ -67,7 +106,7 @@ const states = [
 const decodeEvent = Schema.decodeUnknownSync(RunEventSchema);
 const readInputs = Schema.decodeUnknownOption(Values);
 
-/** What the fake engine answers: a status and a body, sent as JSON. */
+/** What the fake engine answers: a status and a body, sent as JSON, or `null` for no body. */
 type Answer = { readonly status: number; readonly body: unknown };
 
 /** The answer to one request, as the engine's API would give it under `/api`. */
@@ -78,22 +117,31 @@ const answer = (state: EngineState, url: URL, method: string, body: unknown): An
   }
   const path = url.pathname;
   const search = url.searchParams;
-  if (method === "POST") {
+  if (method !== "GET") {
     state.posted.push({ path, body });
-    return state.refuseWrites ?? write(state, path, body);
+    return (
+      state.refuseWrites ??
+      builder(state, method, path, search, body) ??
+      (method === "POST" ? write(state, path, body) : missing)
+    );
   }
   if (path === "/api/me") {
     return { status: 200, body: state.me };
   }
   if (path === "/api/recipes") {
-    return { status: 200, body: { recipes: state.recipes } };
+    return { status: 200, body: { recipes: listed(state) } };
+  }
+  if (path === "/api/blocks") {
+    return { status: 200, body: state.catalog };
+  }
+  const built = builder(state, method, path, search, body);
+  if (built !== undefined) {
+    return built;
   }
   const file = /^\/api\/recipes\/([^/]+)$/u.exec(path);
   if (file !== null) {
     const found = state.recipeFiles.get(decodeURIComponent(file[1] ?? ""));
-    return found === undefined
-      ? { status: 404, body: { error: "NotFound" } }
-      : { status: 200, body: found };
+    return found === undefined ? missing : { status: 200, body: found };
   }
   if (path === "/api/runs/attention") {
     return { status: 200, body: { runs: state.attention, more: false } };
@@ -136,7 +184,328 @@ const answer = (state: EngineState, url: URL, method: string, body: unknown): An
       ? { status: 404, body: { error: "RunNotFound", runId: recipe[1] } }
       : { status: 200, body: found };
   }
-  return { status: 404, body: { error: "NotFound" } };
+  return missing;
+};
+
+const missing: Answer = { status: 404, body: { error: "NotFound" } };
+const badRequest: Answer = { status: 400, body: { error: "BadRequest" } };
+
+const strict = { onExcessProperty: "error" } as const;
+const readCreate = Schema.decodeUnknownOption(CreateRequest, strict);
+const readSave = Schema.decodeUnknownOption(SaveDraftRequest, strict);
+const readPublish = Schema.decodeUnknownOption(PublishRequest, strict);
+const readRevision = Schema.decodeUnknownOption(Revision);
+const readVersion = Schema.decodeUnknownOption(Version);
+// What the fake makes is read through core's Schemas, as the engine's own answers are.
+const draftOf = Schema.decodeUnknownSync(Draft, strict);
+const versionOf = Schema.decodeUnknownSync(VersionSummarySchema, strict);
+const responseOf = Schema.decodeUnknownSync(RecipeResponse, strict);
+const summaryOf = Schema.decodeUnknownSync(RecipeSummary, strict);
+
+/** The recipe's versions, oldest first: those published here, or the one a test gave it. */
+const versionsOf = (state: EngineState, id: string): ReadonlyArray<Held> => {
+  const published = state.versions.get(id);
+  const file = state.recipeFiles.get(id);
+  return (
+    published ??
+    (file === undefined
+      ? []
+      : [
+          {
+            summary: versionOf({
+              version: file.recipe.version,
+              publishedBy: "deploy",
+              publishedAt: 0,
+            }),
+            answer: file,
+          },
+        ])
+  );
+};
+
+/** The recipe's next revision: 0, then one more each time, whatever became of its drafts. */
+const nextRevision = (state: EngineState, id: string): number => {
+  const last = state.revisions.get(id);
+  const next = last === undefined ? 0 : last + 1;
+  state.revisions.set(id, next);
+  return next;
+};
+
+/** `GET /api/recipes`: each recipe with its draft, and the drafts of recipes with no version. */
+const listed = (state: EngineState): ReadonlyArray<RecipeSummary> => {
+  // Whether a recipe has a draft is what `drafts` holds, whatever a test listed it as.
+  const versioned = state.recipes.filter(isPublished);
+  const known = versioned.map((each) => {
+    const draft = state.drafts.get(each.id);
+    const published = {
+      id: each.id,
+      title: each.title,
+      description: each.description,
+      inputs: each.inputs,
+      version: each.version,
+      fileConflict: each.fileConflict,
+      runnable: each.runnable,
+      runs: each.runs,
+      lastRun: each.lastRun,
+      lastSucceededAt: each.lastSucceededAt,
+    };
+    return draft === undefined
+      ? summaryOf({ _tag: "Published", ...published })
+      : summaryOf({
+          _tag: "PublishedWithDraft",
+          ...published,
+          draft: {
+            basedOn: draft.basedOn,
+            revision: draft.revision,
+            savedAt: draft.savedAt,
+            savedBy: draft.savedBy,
+          },
+        });
+  });
+  const drafts = [...state.drafts.values()].flatMap((draft) => {
+    const { description, id, inputs, title } = draft.recipe;
+    const { revision, savedAt, savedBy } = draft;
+    return versioned.some((each) => each.id === id)
+      ? []
+      : [
+          summaryOf({
+            _tag: "DraftOnly",
+            id,
+            title,
+            description,
+            inputs,
+            draft: { revision, savedAt, savedBy },
+          }),
+        ];
+  });
+  return [...known, ...drafts].toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+};
+
+/** A version as a recipe's page reads it: the blocks it names, and whether all have code. */
+const versionAnswer = (state: EngineState, recipe: Recipe): RecipeResponse => {
+  const named = (id: string, version: number) =>
+    state.catalog.blocks.find((each) => each.spec.id === id && each.spec.version === version);
+  const steps = recipe.nodes.flatMap((node) => named(node.block, node.version) ?? []);
+  const undos = steps.flatMap(({ spec }) =>
+    spec.undo._tag === "Undo" ? (named(spec.undo.block, spec.undo.version) ?? []) : [],
+  );
+  const used = [...new Set([...steps, ...undos])];
+  return responseOf({
+    recipe,
+    blocks: used.map((each) => each.spec),
+    runnable:
+      steps.length === recipe.nodes.length && used.every((each) => each.implemented === true),
+  });
+};
+
+const changed = (held: Draft): Answer => ({
+  status: 409,
+  body: { error: "DraftChanged", revision: held.revision, savedBy: held.savedBy },
+});
+
+/**
+ * The builder's routes (M4, "The API"), as the engine answers them: drafts saved against their
+ * revision, versions numbered at publish, and a draft validated with core's own validator
+ * against `catalog` before it is published. A script both this and the engine's API are played
+ * holds the two to the same answers. `undefined` for a path that is none of the builder's.
+ */
+const builder = (
+  state: EngineState,
+  method: string,
+  path: string,
+  search: URLSearchParams,
+  body: unknown,
+): Answer | undefined => {
+  const by = state.me.actor;
+  if (path === "/api/recipes" && method === "POST") {
+    const sent = readCreate(body);
+    if (Option.isNone(sent)) {
+      return badRequest;
+    }
+    const { id, title } = sent.value;
+    if (
+      state.recipeFiles.has(id) ||
+      state.drafts.has(id) ||
+      state.recipes.some((each) => each.id === id)
+    ) {
+      return { status: 409, body: { error: "RecipeExists", id } };
+    }
+    const draft = draftOf({
+      recipe: emptyRecipe(id, title),
+      revision: nextRevision(state, id),
+      savedBy: by,
+      savedAt: state.now,
+      basedOn: null,
+    });
+    state.drafts.set(id, draft);
+    return { status: 201, body: draft };
+  }
+  const parts = /^\/api\/recipes\/([^/]+)\/(versions|draft|publish)(?:\/([^/]+))?$/u.exec(path);
+  if (parts === null) {
+    return undefined;
+  }
+  const id = decodeURIComponent(parts[1] ?? "");
+  const [, , part, number] = parts;
+  const draft = state.drafts.get(id);
+  const versions = versionsOf(state, id);
+  const noDraft: Answer = { status: 404, body: { error: "NoDraft", id } };
+  const noRecipe: Answer = { status: 404, body: { error: "RecipeNotFound", id } };
+
+  if (part === "versions") {
+    if (method !== "GET") {
+      return missing;
+    }
+    if (number === undefined) {
+      return versions.length === 0 && draft === undefined
+        ? noRecipe
+        : { status: 200, body: { versions: versions.map((each) => each.summary).toReversed() } };
+    }
+    const version = readVersion(/^[0-9]{1,9}$/u.test(number) ? Number(number) : number);
+    if (Option.isNone(version)) {
+      return badRequest;
+    }
+    const found = versions.find((each) => each.summary.version === version.value);
+    return found !== undefined
+      ? { status: 200, body: found.answer }
+      : versions.length === 0 && draft === undefined
+        ? noRecipe
+        : { status: 404, body: { error: "VersionNotFound", id, version: version.value } };
+  }
+  if (number !== undefined) {
+    return missing;
+  }
+
+  if (part === "publish") {
+    if (method !== "POST") {
+      return missing;
+    }
+    const sent = readPublish(body);
+    if (Option.isNone(sent)) {
+      return badRequest;
+    }
+    if (draft === undefined) {
+      return noDraft;
+    }
+    if (draft.revision !== sent.value.revision) {
+      return changed(draft);
+    }
+    const latest = versions.at(-1)?.summary.version;
+    if (latest !== undefined && latest !== draft.basedOn) {
+      return { status: 409, body: { error: "VersionChanged", latest } };
+    }
+    const valid = validate(
+      draft.recipe,
+      state.catalog.blocks.map((each) => each.spec),
+    );
+    if (Result.isFailure(valid)) {
+      return {
+        status: 422,
+        body: {
+          error: "PublishRefused",
+          stage: valid.failure._tag,
+          detail: JSON.stringify(valid.failure),
+        },
+      };
+    }
+    const answer = versionAnswer(state, draft.recipe);
+    const summary = versionOf({
+      version: draft.recipe.version,
+      publishedBy: by,
+      publishedAt: state.now,
+    });
+    state.versions.set(id, [...versions, { summary, answer }]);
+    state.recipeFiles.set(id, answer);
+    state.drafts.delete(id);
+    const was = state.recipes.find((each) => each.id === id);
+    const { description, inputs, title } = draft.recipe;
+    // What the index knows of the recipe's runs stays.
+    const figures =
+      was !== undefined && was._tag !== "DraftOnly"
+        ? { runs: was.runs, lastRun: was.lastRun, lastSucceededAt: was.lastSucceededAt }
+        : { runs: 0, lastRun: null, lastSucceededAt: null };
+    const now = summaryOf({
+      ...figures,
+      _tag: "Published",
+      id,
+      version: summary.version,
+      fileConflict: false,
+      title,
+      description,
+      inputs,
+      runnable: answer.runnable,
+    });
+    state.recipes =
+      was === undefined
+        ? [...state.recipes, now]
+        : state.recipes.map((each) => (each.id === id ? now : each));
+    return { status: 201, body: { version: summary.version } };
+  }
+
+  switch (method) {
+    case "GET": {
+      return draft === undefined ? noDraft : { status: 200, body: draft };
+    }
+    case "POST": {
+      const latest = versions.at(-1);
+      if (draft !== undefined) {
+        return { status: 409, body: { error: "DraftExists", id } };
+      }
+      if (latest === undefined) {
+        return noRecipe;
+      }
+      const begun = draftOf({
+        recipe: { ...latest.answer.recipe, version: latest.summary.version + 1 },
+        revision: nextRevision(state, id),
+        savedBy: by,
+        savedAt: state.now,
+        basedOn: latest.summary.version,
+      });
+      state.drafts.set(id, begun);
+      return { status: 201, body: begun };
+    }
+    case "PUT": {
+      const sent = readSave(body);
+      if (Option.isNone(sent) || sent.value.recipe.id !== id) {
+        return badRequest;
+      }
+      if (draft === undefined) {
+        return noDraft;
+      }
+      if (draft.revision !== sent.value.revision) {
+        return changed(draft);
+      }
+      const saved = draftOf({
+        ...draft,
+        // The number it would be published as, whatever was sent.
+        recipe: { ...sent.value.recipe, version: (draft.basedOn ?? 0) + 1 },
+        revision: nextRevision(state, id),
+        savedBy: by,
+        savedAt: state.now,
+      });
+      state.drafts.set(id, saved);
+      return { status: 200, body: { revision: saved.revision, savedAt: saved.savedAt } };
+    }
+    case "DELETE": {
+      // As the engine reads a search: `revision` once, and no other name.
+      const given = [...search];
+      const text = given.length === 1 && given[0]?.[0] === "revision" ? given[0][1] : "";
+      const revision = readRevision(/^[0-9]{1,15}$/u.test(text) ? Number(text) : text);
+      if (Option.isNone(revision)) {
+        return badRequest;
+      }
+      if (draft === undefined) {
+        return noDraft;
+      }
+      if (draft.revision !== revision.value) {
+        return changed(draft);
+      }
+      state.drafts.delete(id);
+      return { status: 204, body: null };
+    }
+    default: {
+      return missing;
+    }
+  }
 };
 
 /**
@@ -270,7 +639,11 @@ export const fakeEngine = (state: EngineState) =>
             ? (JSON.parse(new TextDecoder().decode(request.body.body)) as unknown)
             : undefined;
         const { status, body } = answer(state, url, request.method, sent);
-        return HttpClientResponse.fromWeb(request, Response.json(body, { status }));
+        return HttpClientResponse.fromWeb(
+          request,
+          // An answer with no body, as a discard's: `Response.json` would send "null".
+          body === null ? new Response(null, { status }) : Response.json(body, { status }),
+        );
       }),
     ),
   );

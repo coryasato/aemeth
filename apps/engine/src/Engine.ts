@@ -12,6 +12,7 @@ import {
   validateDocument,
   valueFits,
   valuesOf,
+  Version,
 } from "@aemeth/core";
 import { Context, Effect, Layer, Option, Result, Schema } from "effect";
 import type { WorkflowEngine } from "effect/workflow";
@@ -20,7 +21,9 @@ import { makeRunId } from "./runId";
 import type { Fact, RunNotFound, RunRecord } from "./RunLog";
 import { RunLog } from "./RunLog";
 import { gateOf, RunWorkflow } from "./RunWorkflow";
-import { Blocks, Recipes } from "./services";
+import { RecipeStore } from "./RecipeStore";
+import type { IndexFailed } from "./RunIndex";
+import { Blocks } from "./services";
 
 /** A run that was not started, and why. Nothing was created. */
 export class RunRefused extends Schema.TaggedError<RunRefused, { readonly brand: unique symbol }>()(
@@ -31,6 +34,15 @@ export class RunRefused extends Schema.TaggedError<RunRefused, { readonly brand:
     detail: Schema.String,
   },
 ) {}
+
+/**
+ * A start that named a version which is not the latest, which is this one (M4 decision 6): the
+ * person was shown a recipe that has since been published again. Nothing was created.
+ */
+export class VersionChanged extends Schema.TaggedError<
+  VersionChanged,
+  { readonly brand: unique symbol }
+>()("VersionChanged", { latest: Version }) {}
 
 /**
  * An approval or a denial that was not recorded: the step is not a gate, what was approved does
@@ -90,14 +102,16 @@ export class Engine extends Context.Service<
   Engine,
   {
     /**
-     * Starts a run of a recipe and returns its id. The run goes on by itself from there. `by`,
-     * who asked, goes into `RunStarted`.
+     * Starts a run of a recipe's latest published version and returns its id. The run goes on
+     * by itself from there. `by`, who asked, goes into `RunStarted`. With `version`, the run
+     * starts only if that is the latest: the version the caller was shown.
      */
     readonly start: (
       recipeId: string,
       inputs: { readonly [name: string]: Schema.Json },
       by?: string,
-    ) => Effect.Effect<RunId, RunRefused | ActorRefused>;
+      version?: number,
+    ) => Effect.Effect<RunId, RunRefused | VersionChanged | ActorRefused | IndexFailed>;
     /** Records who approved a gate and what they approved, and lets the run go on. */
     readonly approve: (
       runId: RunId,
@@ -120,7 +134,7 @@ export class Engine extends Context.Service<
      * was lost is given again, and a run that was recorded and never set going is set going.
      */
     readonly read: (runId: RunId) => Effect.Effect<RunRecord, RunNotFound>;
-    /** The recipe document the run started with, which it keeps whatever the bundle holds later. */
+    /** The recipe document the run started with, which it keeps whatever is published later. */
     readonly recipe: (runId: RunId) => Effect.Effect<Recipe, RunNotFound>;
   }
 >()("@aemeth/engine/Engine") {}
@@ -132,6 +146,7 @@ const decodeInputs = Schema.decodeUnknownResult(Inputs);
 const decodeOutputs = Schema.decodeUnknownResult(Outputs);
 
 const decodeActor = Schema.decodeUnknownResult(Actor);
+const decodeVersion = Schema.decodeUnknownOption(Version);
 
 /** The caller as the log will record them, or a refusal for one it could not. */
 const actorOf = (by: string): Effect.Effect<string, ActorRefused> =>
@@ -185,11 +200,11 @@ const gateToWake = (state: RunState): Option.Option<StepId> => {
 export const layer: Layer.Layer<
   Engine,
   never,
-  RunLog | Recipes | Blocks | Waker | WorkflowEngine.WorkflowEngine
+  RunLog | RecipeStore | Blocks | Waker | WorkflowEngine.WorkflowEngine
 > = Layer.effect(Engine)(
   Effect.gen(function* () {
     const log = yield* RunLog;
-    const recipes = yield* Recipes;
+    const recipes = yield* RecipeStore;
     const blocks = yield* Blocks;
     const waker = yield* Waker;
     const context = yield* Effect.context<WorkflowEngine.WorkflowEngine>();
@@ -244,13 +259,20 @@ export const layer: Layer.Layer<
       });
 
     return Engine.of({
-      start: Effect.fnUntraced(function* (recipeId, inputs, caller) {
+      start: Effect.fnUntraced(function* (recipeId, inputs, caller, version) {
         const by = caller === undefined ? undefined : yield* actorOf(caller);
-        const document = yield* recipes.find(recipeId);
-        if (document === undefined) {
+        // A recipe that is only a draft has nothing to start.
+        const latest = yield* recipes.latest(recipeId);
+        if (latest === undefined) {
           return yield* refused("RecipeNotFound", recipeId);
         }
-        const valid = validateDocument(document, blocks.specs);
+        // Before anything is said of the document: a person shown a version that is no longer
+        // the latest is told so, whether or not the latest can run (M4 decision 6).
+        const held = decodeVersion(latest.version);
+        if (version !== undefined && Option.isSome(held) && version !== held.value) {
+          return yield* new VersionChanged({ latest: held.value });
+        }
+        const valid = validateDocument(latest.document, blocks.specs);
         if (Result.isFailure(valid)) {
           return yield* refused("RecipeInvalid", valid.failure);
         }

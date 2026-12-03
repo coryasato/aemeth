@@ -2,7 +2,7 @@ import type { RecipeResponse } from "@aemeth/core";
 import { recipeFiles } from "@aemeth/recipes";
 import { engineState } from "./fakeEngine";
 import type { EngineState } from "./fakeEngine";
-import { recipeResponse } from "./logs";
+import { catalog, recipeResponse, recipeWithBlocks } from "./logs";
 import { recipes, summary } from "./runs";
 
 // What the fake engine holds for a recipe's page: every recipe file as the engine would answer
@@ -27,6 +27,7 @@ export const engineWithRecipes = (
       each.id === "restore-drill" ? { ...each, lastSucceededAt: at - 150 * minute } : each,
     ),
     recipeFiles: recipeAnswers(),
+    catalog: { blocks: catalog.map((spec) => ({ spec, implemented: true })) },
     runs: [
       summary({
         ...base,
@@ -90,5 +91,8 @@ export const engineWithAllRecipes = (at: number): EngineState => {
   for (const [id, answer] of state.recipeFiles) {
     state.recipeFiles.set(id, { ...answer, runnable: built.has(id) });
   }
+  // A block has code if a recipe that can run names it.
+  const coded = new Set([...built].flatMap((id) => recipeWithBlocks(id).blocks));
+  state.catalog = { blocks: catalog.map((spec) => ({ spec, implemented: coded.has(spec) })) };
   return state;
 };

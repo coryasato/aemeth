@@ -2,6 +2,8 @@ import type * as Cloudflare from "@alchemy.run/cloudflare";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import { Effect } from "effect";
 import { Archive, ArchiveFailed } from "../Archive";
+import type { RecipeTables } from "../RecipeStore";
+import { tablesOnSql } from "../RecipeStoreSql";
 import type { RunIndex } from "../RunIndex";
 import { IndexFailed } from "../RunIndex";
 import { indexOnSql } from "../RunIndexSql";
@@ -71,3 +73,35 @@ export const indexOn = (
         withHost,
       ),
   );
+
+/**
+ * The recipes' tables on the same D1 database (`migrations/0003_recipes.sql`), with the SQL the
+ * tests run on SQLite (`tablesOnSql`). A batch is D1's: one transaction, rolled back if any
+ * statement fails.
+ */
+export const recipesOn = (
+  database: Cloudflare.D1.QueryDatabaseClient,
+  withHost: WithHost,
+): RecipeTables =>
+  tablesOnSql({
+    query: (statement, params) =>
+      database
+        .prepare(statement)
+        .bind(...params)
+        .all()
+        .pipe(
+          Effect.map((answer): ReadonlyArray<unknown> => answer.results),
+          failing((message) => new IndexFailed({ message })),
+          withHost,
+        ),
+    batch: (statements) =>
+      database
+        .batch(
+          statements.map(({ params, statement }) => database.prepare(statement).bind(...params)),
+        )
+        .pipe(
+          Effect.map((answers) => answers.map((answer): ReadonlyArray<unknown> => answer.results)),
+          failing((message) => new IndexFailed({ message })),
+          withHost,
+        ),
+  });

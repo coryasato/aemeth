@@ -1,9 +1,9 @@
 # infra
 
-The Alchemy stack that declares everything Aemeth deploys. That is the engine: the Worker, the four Durable Object classes of its cluster, the D1 index with its migrations, the R2 archive, and the Cloudflare Access application in front, with the service token CI calls it by. Since M3 Part C the Worker also serves the web app: a `Command.Build` of `apps/web` gives it its static assets, so a deploy builds the UI it ships. A stage that is thrown away also has the seeded sample database the restore drill runs on in the integration suite (`apps/engine/sample`).
+The Alchemy stack that declares everything Aemeth deploys. That is the engine: the Worker, the four Durable Object classes of its cluster, the D1 database with its migrations (the index of runs and, since M4 Part C, the recipes' versions and drafts), the R2 archive, and the Cloudflare Access application in front, with the service token CI calls it by. Since M3 Part C the Worker also serves the web app: a `Command.Build` of `apps/web` gives it its static assets, so a deploy builds the UI it ships. A stage that is thrown away also has the seeded sample database the restore drill runs on in the integration suite (`apps/engine/sample`).
 
 - `alchemy.run.ts`: the stack. The Worker and the resources it binds are declared beside the engine's code, in [`apps/engine/src/cloudflare`](../apps/engine/src/cloudflare); the stack puts them together and returns the Worker's URL, the service token, and the index's id, the archive bucket's name and the Worker's name. The drill of Aemeth's own index is given the first two to drill the stage; production's Worker reads all three of staging's (below).
-- `test/engine.integ.ts`: the integration suite. It deploys the stack to a stage, drives the deployed engine over HTTP, and destroys the stage.
+- `test/engine.integ.ts`: the integration suite. It deploys the stack to a stage, drives the deployed engine over HTTP, and destroys the stage. Its last test makes a recipe through the builder's routes, publishes it twice and holds a run to the version it started on.
 - `vitest.integration.config.ts`: the Vitest project of that suite. It is not part of `bun run test`.
 
 ## Stages

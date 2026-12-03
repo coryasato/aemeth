@@ -2,16 +2,22 @@ import type { RunEvent, ValidRecipe } from "@aemeth/core";
 import {
   AttentionResponse,
   CountsResponse,
+  Draft,
+  DraftSaved,
   EventResponse,
   EventsResponse,
   followsRecipe,
   Me,
   own,
+  Published,
+  RecipeResponse,
+  RecipesResponse,
   RecipeWithBlocks,
   RunResponse,
   RunsPage,
   StartedResponse,
   validate,
+  VersionsResponse,
 } from "@aemeth/core";
 import { archiveText, replayArchive } from "@aemeth/engine";
 import { Planted, RecordResponse, StepMarks } from "@aemeth/engine/cloudflare";
@@ -34,6 +40,10 @@ import Stack from "../alchemy.run";
 // the engine's own D1 token: export, a temporary database, restore, check, destroy, record.
 // Since Part E it runs the drill of Aemeth's own index against the stage's own index and archive,
 // once as they are and once with an archive planted that does not replay to its row.
+//
+// Since M4 Part C the recipes are the engine's tables: the stage's recipe files are imported
+// when its Worker first needs them, which every start here shows, and the last test makes a
+// recipe through the builder's routes, publishes it twice and holds a run to its first version.
 //
 // The stage is `$ALCHEMY_TEST_STAGE` (`pr-<number>` in CI), or `test_$USER`. With
 // `ALCHEMY_DEV=1` the same suite runs on local emulators, where there is no Access and a deploy
@@ -91,7 +101,7 @@ type Answer = {
 
 /** One request to the deployed engine, as it is answered. With `anonymous`, without the token. */
 const once = (
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   options: { readonly body?: unknown; readonly text?: string; readonly anonymous?: boolean } = {},
 ) =>
@@ -105,7 +115,9 @@ const once = (
             "CF-Access-Client-Id": ciClientId,
             "CF-Access-Client-Secret": Redacted.value(ciClientSecret),
           }),
-      method === "POST" ? HttpClientRequest.bodyText(text, "application/json") : (self) => self,
+      method === "POST" || method === "PUT"
+        ? HttpClientRequest.bodyText(text, "application/json")
+        : (self) => self,
     );
     // Nothing is tried again here: a 404 is one of the engine's own answers. The suite waits for
     // a new stage to answer at all before its first test (`ready`, below).
@@ -1137,4 +1149,125 @@ test.skipIf(local)(
     expect(yield* leftBy(runId)).toEqual([]);
   }),
   { timeout: 900_000 },
+);
+
+test(
+  "a recipe made through the API is saved against its revision, published, and a run keeps the version it started on",
+  Effect.gen(function* () {
+    yield* ready;
+    const me = yield* Effect.flatMap(call("GET", "/api/me"), (answer) => read(Me, answer));
+    // The stage's recipe files are versions like any other, published by the deploy.
+    const listed = yield* Effect.flatMap(call("GET", "/api/recipes"), (answer) =>
+      read(RecipesResponse, answer),
+    );
+    const fixture = listed.recipes.find((each) => each.id === "test-gated");
+    expect([fixture?._tag, fixture?._tag === "Published" && fixture.fileConflict]).toEqual([
+      "Published",
+      false,
+    ]);
+    const filed = yield* Effect.flatMap(call("GET", "/api/recipes/test-gated/versions"), (answer) =>
+      read(VersionsResponse, answer),
+    );
+    expect(filed.versions.map((each) => each.publishedBy)).toEqual(["deploy"]);
+    const gated = yield* Effect.flatMap(call("GET", "/api/recipes/test-gated"), (answer) =>
+      read(RecipeResponse, answer),
+    );
+
+    // A stage that is kept between runs of the suite (`NO_DESTROY=1`) still has the last one's.
+    const id = `made-${Date.now().toString(36)}`;
+    const path = `/api/recipes/${id}`;
+    const title = "Made by the integration suite";
+    const made = yield* Effect.flatMap(
+      call("POST", "/api/recipes", { body: { id, title } }),
+      (answer) => read(Draft, answer),
+    );
+    expect([made.revision, made.basedOn, made.savedBy, made.recipe.nodes]).toEqual([
+      0,
+      null,
+      me.actor,
+      [],
+    ]);
+    const empty = yield* call("POST", `${path}/publish`, { body: { revision: 0 } });
+    expect(empty.status).toBe(422);
+    expect(empty.text).toContain('"error":"PublishRefused","stage":"Structure"');
+
+    const document = { ...gated.recipe, id, title };
+    const save = (revision: number, recipe: unknown) =>
+      call("PUT", `${path}/draft`, { body: { recipe, revision } });
+    const saved = yield* Effect.flatMap(save(0, document), (answer) => read(DraftSaved, answer));
+    expect(saved.revision).toBe(1);
+    // The same save again, as a second tab would send it: refused, and the draft is as it was.
+    const stale = yield* save(0, { ...document, title: "Written over" });
+    expect([stale.status, JSON.parse(stale.text)]).toEqual([
+      409,
+      { error: "DraftChanged", revision: 1, savedBy: me.actor },
+    ]);
+    const held = yield* Effect.flatMap(call("GET", `${path}/draft`), (answer) =>
+      read(Draft, answer),
+    );
+    expect([held.revision, held.recipe.title, held.recipe.version]).toEqual([1, title, 1]);
+
+    const publish = (revision: number) =>
+      Effect.flatMap(call("POST", `${path}/publish`, { body: { revision } }), (answer) =>
+        read(Published, answer),
+      );
+    expect((yield* publish(1)).version).toBe(1);
+    const startOn = (version: number) =>
+      call("POST", "/api/runs", { body: { recipe: id, version, inputs: { workFor: 0 } } });
+    const { runId } = yield* Effect.flatMap(startOn(1), (answer) => read(StartedResponse, answer));
+    yield* until(runId, "WaitingForApproval", 2);
+
+    // A second version while the run waits at its gate.
+    const again = yield* Effect.flatMap(call("POST", `${path}/draft`), (answer) =>
+      read(Draft, answer),
+    );
+    expect([again.revision, again.basedOn, again.recipe.version]).toEqual([2, 1, 2]);
+    const second = "Made by the integration suite, and published again";
+    const resaved = yield* Effect.flatMap(save(2, { ...document, title: second }), (answer) =>
+      read(DraftSaved, answer),
+    );
+    expect((yield* publish(resaved.revision)).version).toBe(2);
+    const versions = yield* Effect.flatMap(call("GET", `${path}/versions`), (answer) =>
+      read(VersionsResponse, answer),
+    );
+    expect(versions.versions.map((each) => [each.version, each.publishedBy])).toEqual([
+      [2, me.actor],
+      [1, me.actor],
+    ]);
+    // The version the run was started on is no longer the one a start would take.
+    const late = yield* startOn(1);
+    expect([late.status, JSON.parse(late.text)]).toEqual([
+      409,
+      { error: "RunRefused", reason: "VersionChanged", latest: 2 },
+    ]);
+
+    yield* approve(runId);
+    yield* until(runId, "Succeeded", 2);
+    const events = yield* eventsOf(runId);
+    expect(events.map(brief)).toEqual(wholeRun);
+    expect(events.every((event) => event.recipe.id === id && event.recipe.version === 1)).toBe(
+      true,
+    );
+    const ran = yield* Effect.flatMap(call("GET", `/api/runs/${runId}/recipe`), (answer) =>
+      read(RecipeWithBlocks, answer),
+    );
+    expect([ran.recipe.version, ran.recipe.title]).toEqual([1, title]);
+    const first = yield* Effect.flatMap(call("GET", `${path}/versions/1`), (answer) =>
+      read(RecipeResponse, answer),
+    );
+    expect(first.recipe).toEqual(ran.recipe);
+    const latest = yield* Effect.flatMap(call("GET", path), (answer) =>
+      read(RecipeResponse, answer),
+    );
+    expect([latest.recipe.version, latest.recipe.title]).toEqual([2, second]);
+
+    // A draft discarded leaves the versions as they are.
+    const third = yield* Effect.flatMap(call("POST", `${path}/draft`), (answer) =>
+      read(Draft, answer),
+    );
+    const gone = yield* call("DELETE", `${path}/draft?revision=${third.revision}`);
+    expect([gone.status, gone.text]).toEqual([204, ""]);
+    expect((yield* call("GET", `${path}/draft`)).status).toBe(404);
+  }),
+  { timeout: 600_000 },
 );

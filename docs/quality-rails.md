@@ -24,6 +24,8 @@ Most code in this repository is written by coding agents, so correctness has to 
 | Integration | A temporary Alchemy stack per pull request, destroyed afterward: `bun run test:integration` deploys a stage, drives the deployed engine over HTTP through Access, and destroys the stage | `apps/engine`, `infra` |
 | Archive | A finished run has one object in the archive, its whole log, which replays through `transition` to the state the index records; checked at the end of every engine test, and on the deployed stage | `apps/engine` |
 | Log storage | The log's tests run against the in-memory log and against the SQL log the Worker uses, on Node's SQLite | `apps/engine` |
+| Recipe storage | The tests of the recipes' tables run against the tables in memory and against the SQL the Worker runs on D1, on SQLite with the same migrations (M4 Part C) | `apps/engine` |
+| Fake engine | One script of the builder's requests and the answers they must get (`builderScript` in `packages/core/src/testing`), played to the engine's API and to the app's fake engine, so the fake answers as the engine does (M4 Part C) | `apps/engine`, `apps/web` |
 | Tracing | Effect spans recorded in Cloudflare's trace of each invocation, which Cloudflare can export over OTLP; one span per execution of a block, checked with an in-memory tracer at the end of every engine test | `apps/engine` |
 
 ## Property tests

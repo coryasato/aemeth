@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Result, Schema } from "effect";
-import { BlockId, Name, StepId, Version } from "../ids";
+import { BlockId, Name, RecipeId, StepId, Version } from "../ids";
 import type { Recipe } from "../Recipe";
+import { decodeRecipe } from "../Recipe";
+import { validate } from "../validate/index";
 import {
   chain,
   database,
@@ -22,6 +24,7 @@ import {
   addStep,
   clearBinding,
   clearForEach,
+  emptyRecipe,
   FailureTarget,
   failureTargetOf,
   moveStep,
@@ -97,6 +100,36 @@ describe("the fixture", () => {
       setFailureTarget(release, blocks, id("shift"), failureTargetOf(release, id("shift"))),
     ).toEqual(release);
     expect(Result.isFailure(listShape(notAList))).toBe(true);
+  });
+});
+
+describe("emptyRecipe", () => {
+  const made = emptyRecipe(RecipeId.make("new-recipe"), "A new recipe");
+
+  it("is a recipe document with no step, whose start is the first step's id to come", () => {
+    expect(made).toEqual({
+      format: 1,
+      id: "new-recipe",
+      version: 1,
+      title: "A new recipe",
+      description: "A new recipe",
+      start: "step1",
+      inputs: {},
+      nodes: [],
+      edges: [],
+      finally: [],
+      invariants: [],
+    });
+    expect(decodeRecipe(made)).toEqual(Result.succeed(made));
+    expect(Result.isSuccess(listShape(made))).toBe(true);
+    expect(made.start).toBe(nextStepId(made));
+  });
+
+  it("does not hold until a step is added, and then starts at that step", () => {
+    const refused = validate(made, blocks);
+    expect(Result.isFailure(refused) ? refused.failure._tag : "holds").toBe("Structure");
+    const added = addStep(made, blocks, firstInMain, act, v1);
+    expect(show(added)).toEqual({ start: "step1", nodes: "step1", edges: [], finally: "" });
   });
 });
 

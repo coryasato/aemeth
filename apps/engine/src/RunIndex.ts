@@ -8,8 +8,7 @@ import {
   RunId,
   RunSummary as RunSummarySchema,
 } from "@aemeth/core";
-import type { Effect } from "effect";
-import { Context, Option, Result, Schema } from "effect";
+import { Context, Effect, Option, Result, Schema } from "effect";
 
 /** The index could not be written or read. */
 export class IndexFailed extends Schema.TaggedError<
@@ -69,6 +68,18 @@ export const summaryOf = (row: RunRow): Result.Result<RunSummary, string> => {
     (issue) => `The row of ${row.id} does not fit its state: ${String(issue)}`,
   );
 };
+
+/**
+ * Rows of the index as a list shows them. A row whose fields do not fit its state is an index
+ * that cannot be read, and is refused as one.
+ */
+export const summariesOf = (rows: ReadonlyArray<RunRow>) =>
+  Effect.forEach(rows, (row) =>
+    Result.match(summaryOf(row), {
+      onSuccess: Effect.succeed<RunSummary>,
+      onFailure: (message) => Effect.fail(new IndexFailed({ message })),
+    }),
+  );
 
 /** Where a page of the list ends: the last row's start time and id. */
 export type Cursor = { readonly startedAt: number; readonly id: string };
