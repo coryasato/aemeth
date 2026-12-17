@@ -6,9 +6,9 @@ Milestones are named M0, M1, … and worked in parts, one session each, starting
 
 ## Dependencies
 
-**Last upgrade pass: 2026-12-01.** Next due 2026-12-08. A session that starts on or after that date asks the owner whether to do the pass before its own work, and the owner may skip it ([decision 0012](decisions/0012-keeping-dependencies-current.md)). A pass that runs sets this line to its own date.
+**Last upgrade pass: 2026-12-17.** Next due 2026-12-24. A session that starts on or after that date asks the owner whether to do the pass before its own work, and the owner may skip it ([decision 0012](decisions/0012-keeping-dependencies-current.md)). A pass that runs sets this line to its own date.
 
-**Effect UI moved into `effect` on 2026-12-17,** in a session of its own before the upgrade pass: `apps/web` imports `effect/ui` from `effect` 4.2.1, and `@effect/ui-devtools` is the monorepo's 4.2.1 release. See "Verified in the Effect UI move" in [versions.md](versions.md). **The next pass owes both slow rails for it:** `bun run mutate --force` and `bun run test:integration`, run once over 4.2.1 and whatever the pass moves, by the owner's choice.
+**Effect UI moved into `effect` on 2026-12-17,** in a session of its own before the upgrade pass: `apps/web` imports `effect/ui` from `effect` 4.2.1, and `@effect/ui-devtools` is the monorepo's 4.2.1 release. See "Verified in the Effect UI move" in [versions.md](versions.md). The pass of 2026-12-17 ran `bun run test:integration` over it and Alchemy beta.88 (see "Verified in the upgrade pass of 2026-12-17" in [versions.md](versions.md)). **`bun run mutate --force` is still owed** for `effect`'s minor move to 4.2: the owner left it out of that pass, and the next session offers it with the next pass or before.
 
 ## Status
 

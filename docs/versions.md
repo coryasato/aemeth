@@ -1,41 +1,41 @@
 # Versions
 
-Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. Upgraded in the first weekly pass on 2026-11-26, when Effect UI replaced Foldkit, and Effect UI's snapshot verified again in M3 Part A on 2026-11-30 ([decision 0011](decisions/0011-effect-ui.md)). Upgraded again in the pass of 2026-12-01. Effect UI moved into `effect` 4.2.1 on 2026-12-17, in a session of its own, with every `@effect/*` package. Use the latest release that satisfies every constraint here, pin exact versions, and update this file when anything changes. `bun run deps` lists what has moved; the weekly pass is [decision 0012](decisions/0012-keeping-dependencies-current.md).
+Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. Upgraded in the first weekly pass on 2026-11-26, when Effect UI replaced Foldkit, and Effect UI's snapshot verified again in M3 Part A on 2026-11-30 ([decision 0011](decisions/0011-effect-ui.md)). Upgraded again in the pass of 2026-12-01. Effect UI moved into `effect` 4.2.1 on 2026-12-17, in a session of its own, with every `@effect/*` package, and the pass of the same day moved Alchemy to beta.88. Use the latest release that satisfies every constraint here, pin exact versions, and update this file when anything changes. `bun run deps` lists what has moved; the weekly pass is [decision 0012](decisions/0012-keeping-dependencies-current.md).
 
 ## Verified
 
 | Package | Version | Notes |
 |---|---|---|
 | `effect` | 4.2.1 | Stable since 4.0.0 on 2026-10-01. Holds Effect UI as `effect/ui` since 4.2.0 (2026-12-02) |
-| `alchemy` | 2.0.0-beta.87 | Beta, breaking changes expected. Peer: `effect ^4.1.4` |
-| `@alchemy.run/cloudflare` | 2.0.0-beta.87 | Alchemy's Cloudflare provider, a separate package. Peers: `alchemy` at the same version, `effect ^4.1.4`, `@effect/platform-bun`, `@effect/platform-node`, `vite ^7 \|\| ^8`. A dependency of `apps/engine` and `infra` since M2 Part C |
-| `@alchemy.run/test` | 2.0.0-beta.87 | Alchemy's test harness: deploys a stack to a stage, runs a suite, destroys it. Used through its Vitest adapter, on Node. Dev dependency of `infra` |
+| `alchemy` | 2.0.0-beta.88 | Beta, breaking changes expected. Peer: `effect ~4.2.0`. Needs the account's state store at v9 (see "Constraints") |
+| `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Alchemy's Cloudflare provider, a separate package. Peers: `alchemy` at the same version, `effect ~4.2.0`, `@effect/platform-bun`, `@effect/platform-node`, `vite ^7 \|\| ^8`. A dependency of `apps/engine` and `infra` since M2 Part C |
+| `@alchemy.run/test` | 2.0.0-beta.88 | Alchemy's test harness: deploys a stack to a stage, runs a suite, destroys it. Used through its Vitest adapter, on Node. Dev dependency of `infra` |
 | `@effect/platform-bun`, `@effect/platform-node` | 4.2.1 | Peers of the Alchemy provider; nothing here imports them. `@effect/platform-node` is also a dev dependency of `apps/web`, for Effect UI's DevTools server |
 | `@effect/sql-sqlite-node` | 4.2.1 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
-| `@cloudflare/workers-types` | 5.20261129.1 | The Workers runtime's global types, for `apps/engine`, `packages/blocks` and `infra`. The packages that bring it in ask for a caret range, so one copy is installed |
-| `@distilled.cloud/cloudflare` | 1.0.0-rc.20 | An Effect client for the Cloudflare REST API, a dependency of the provider. The integration suite lists and deletes D1 databases with it (`infra`, dev only); the D1 blocks use a client of Aemeth's own (M2 decision 36). Held at the version the provider pins: see "Constraints" |
+| `@cloudflare/workers-types` | 5.20261216.1 | The Workers runtime's global types, for `apps/engine`, `packages/blocks` and `infra`. The packages that bring it in ask for a caret range, so one copy is installed |
+| `@distilled.cloud/cloudflare` | 1.0.0-rc.23 | An Effect client for the Cloudflare REST API, a dependency of the provider. The integration suite lists and deletes D1 databases with it (`infra`, dev only); the D1 blocks use a client of Aemeth's own (M2 decision 36). Held at the version the provider pins: see "Constraints" |
 | `@effect/ui-devtools` | 4.2.1 | Effect UI's DevTools, released from the Effect monorepo with every `@effect/*` package. Peers: `effect ^4.2.1`, `@effect/platform-node ^4.2.1`. Dev dependency of `apps/web`: `@effect/ui-devtools/node`'s Vite plugin serves the inspector and the workbench. Effect UI itself is `effect/ui` ([decision 0011](decisions/0011-effect-ui.md)); the archived `Effect-TS/ui` snapshots (`@effect/ui`, `@effect/ui-kit`, last at `9a74c82`) were removed on 2026-12-17 |
 | `happy-dom` | 21.0.4 | For Effect UI's `ssr` tests only; Story, Scene and Play tests run in Node without it. Not yet a dependency |
 | `@effect/platform-cloudflare` | 4.2.1 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
 | `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.2.1 | |
 | `@effect/vitest` | 4.2.1 | Requires Vitest 5 |
-| `@effect/tsgo` | 0.74.1 | Replaces the Effect language service on TypeScript 7. Run as `effect-tsgo tsc` |
-| `typescript` | 7.0.2 | 7.1 is in beta; `@effect/tsgo` 0.74.1 supports `7.1.0-beta`. Has no JS API |
-| `oxlint` | 1.95.0 | The highest `@effect/tsgo` 0.74.1 supports; 1.96.0 is out |
-| `tsrs` | 7.1.0-beta.tsrs5 | Oxlint's type-aware backend. The highest `@effect/tsgo` 0.74.1 supports; `tsrs7` is out |
-| `@cloudflare/oxlint-config` | 0.2.0 | Trial passed in M0 Part A, see [quality-rails.md](quality-rails.md) |
-| `oxfmt` | 0.81.0 | |
+| `@effect/tsgo` | 0.78.0 | Replaces the Effect language service on TypeScript 7. Run as `effect-tsgo tsc` |
+| `typescript` | 7.0.2 | 7.1 is a release candidate; `@effect/tsgo` 0.78.0 supports `7.1.0-beta` and `7.1.1-rc`. Has no JS API |
+| `oxlint` | 1.97.0 | The highest `@effect/tsgo` 0.78.0 supports; 1.98.0 is out |
+| `tsrs` | 7.1.0-rc.3 | Oxlint's type-aware backend. The highest `@effect/tsgo` 0.78.0 supports; `rc.5` is out |
+| `@cloudflare/oxlint-config` | 0.3.0 | Trial passed in M0 Part A, see [quality-rails.md](quality-rails.md) |
+| `oxfmt` | 0.83.0 | |
 | `vitest` | 5.1.2 | Runs on Node, not on the Bun runtime |
-| `vite` | 8.4.0 | A dev dependency of `apps/web` since M3 Part C, which builds the UI with it. Since M3 Part D its dev server runs Effect UI's DevTools plugin; Vitest runs `apps/web` with a config of its own, without that plugin |
+| `vite` | 8.4.4 | A dev dependency of `apps/web` since M3 Part C, which builds the UI with it. Since M3 Part D its dev server runs Effect UI's DevTools plugin; Vitest runs `apps/web` with a config of its own, without that plugin |
 | Helix Mono, IBM Plex Sans | Helix Mono at commit `3b8e6d6` of `helixdb/helix-mono`; IBM Plex Sans 2.0.0 of `@ibm/plex-sans` | Not dependencies: four WOFF2 files in `apps/web/src/styles/fonts`, regular and medium of each, with their SIL Open Font Licenses (M3 decision 17). Helix Mono's are the bytes the design board was drawn with |
 | `@stryker-mutator/core`, `@stryker-mutator/vitest-runner` | 10.1.1 | Needs the `tsconfigFile` workaround, an explicit `plugins` entry, and to run from the repository root, see [milestones/m0.md](milestones/m0.md) |
-| `knip` | 6.49.0 | Parses with oxc, independent of TypeScript |
-| `lefthook` | 2.2.4 | |
+| `knip` | 6.56.2 | Parses with oxc, independent of TypeScript |
+| `lefthook` | 2.3.3 | |
 | `@types/bun` | 1.4.5 | Types for the Claude Code hook in `.claude/hooks` and `scripts/`. Local runtime and CI are Bun 1.4.5 |
 
 ## Constraints
 
-- **`effect` and every `@effect/*` package move together, at one exact version,** `@effect/ui-devtools` among them. Since 4.2.1 the `@effect/*` packages need `effect ^4.2.1`. Alchemy beta.87 accepts `^4.1.4`; beta.88 asks for `~4.2.0`.
+- **`effect` and every `@effect/*` package move together, at one exact version,** `@effect/ui-devtools` among them. Since 4.2.1 the `@effect/*` packages need `effect ^4.2.1`. Alchemy beta.88 asks for `~4.2.0`, so `effect` 4.3 waits for an Alchemy release that accepts it.
 - **Effect UI is part of `effect`,** since 4.2.0: the modules `effect/ui`, `effect/ui/html`, `effect/ui/kit`, `effect/ui/testing` and `effect/ui/html/testing` ([Effect-TS/effect#11180](https://github.com/Effect-TS/effect/pull/11180) moved them from the archived `Effect-TS/ui`). It moves when `effect` moves, and its hosts are `@effect/*` packages of their own: `@effect/ui-devtools` here. Every module is marked experimental and may break in any release, so a move of `effect` reads what changed in `packages/effect/src/ui` first. A production build takes `effect`'s `production` import condition, which leaves Effect UI's development checks out.
 - **Effect UI's Router reads each history entry's place from its state** (`{ "effect/ui": { index } }`). An entry with none is taken for a push it did not make, so a test that builds a `Router.memoryHistory` by hand gives every entry its place, as the Router gives it in a browser.
 - **The npm package `effect-ui` is not Effect UI.** It is an unrelated package from 2022. Effect UI is `effect/ui`, in `effect`.
@@ -44,11 +44,12 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 - **Foldkit 0.x** gets critical fixes only, until Effect UI ships with an upgrade guide. It is not used here.
 - **Several Effect modules are marked unstable** and may break in minor releases: `effect/rpc`, `effect/http`, `effect/http-api`, `effect/workflow`, `effect/cluster`, `effect/sql`, `effect/cli`, `effect/ai`. The paths are not under `effect/unstable/`.
 - **Alchemy does not run inside a Worker.** Its plan and apply functions need Node or Bun.
-- **`@effect/tsgo` sets the ceiling for Oxlint and tsrs.** Check its "Supported Package Versions" table (its `README.md` on npm) before moving either. 0.74.1 supports Oxlint 1.93.0 to 1.95.0 and tsrs `tsrs2`, `tsrs4` and `tsrs5`.
-- **CI's Bun matches the local Bun,** 1.4.5 on both since the pass of 2026-12-01: CI moves when the owner upgrades the local runtime (`bun upgrade`). CI's Node is 26.14.0; the local Node is 26.12.1.
-- **`@distilled.cloud/cloudflare` in `infra` stays at the exact version `@alchemy.run/cloudflare` pins** (1.0.0-rc.20 for beta.87). The integration suite and the drill run its D1 client on the provider's Cloudflare credentials; a second copy at another version has services of its own, which the provider's layer does not provide. rc.21 was held back for this in the pass of 2026-12-01; it moves with Alchemy.
+- **`@effect/tsgo` sets the ceiling for Oxlint and tsrs.** Check its "Supported Package Versions" table (its `README.md` on npm) before moving either. 0.78.0 supports Oxlint 1.96.0 and 1.97.0, and tsrs `7.1.0-beta.tsrs7`, `7.1.0-rc.1` and `7.1.0-rc.3`.
+- **CI's Bun matches the local Bun,** 1.4.5 on both since the pass of 2026-12-01: CI moves when the owner upgrades the local runtime (`bun upgrade`). CI's Node is 26.15.1; the local Node is 26.12.1.
+- **`@distilled.cloud/cloudflare` in `infra` stays at the exact version `@alchemy.run/cloudflare` pins** (1.0.0-rc.23 for beta.88). The integration suite and the drill run its D1 client on the provider's Cloudflare credentials; a second copy at another version has services of its own, which the provider's layer does not provide. rc.21 was held back for this in the pass of 2026-12-01, and rc.24 in the pass of 2026-12-17; it moves with Alchemy.
 - **Vitest and Stryker run on Node.** `bun --bun vitest` fails to start its workers. Node 22.18 or later is required (the Oxlint preset loads `oxlint.config.ts` with Node); Node 26 is used.
 - **`alchemy` and `@alchemy.run/cloudflare` move together,** at the same exact version, inside the range `@effect/platform-cloudflare` accepts.
+- **The account's Alchemy state store is at v9** since 2026-12-17 (the `alchemy-state-store` Worker, shared by CI, the drill and every deploy by hand). Alchemy beta.88 refuses a v8 store, and in CI, or under `--no-input`, does not upgrade it; once at v9, Alchemy before beta.88 refuses it in turn. An Alchemy release that asks for a newer version is upgraded with `bunx alchemy state bootstrap --backend cloudflare` in `infra`, which redeploys the store's Worker in place and keeps its records; ask the owner first, since older checkouts then lose the store.
 - **Alchemy's Cloudflare login is its own.** A profile in `~/.alchemy`, or `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` under `CI=true`. Wrangler's login is not used.
 - **`@effect/platform-cloudflare` is imported by module, never by its index,** in anything the stack loads. The index also loads `CloudflareTracer`, which imports `cloudflare:workers` and so fails wherever the stack is planned (Bun or Node). That tracer is loaded with a dynamic `import()` inside the deployed Worker.
 - **Alchemy's OAuth login cannot be made from a command without a terminal** (`NonInteractiveTerminal`), and `profile edit --add` refuses a provider that is already connected: use `--reconfigure`, in a real terminal. Access needs the Cloudflare One / Zero Trust scopes.
@@ -217,6 +218,17 @@ Run in this workspace, in a session of its own before the upgrade pass, once the
 - **The Router took a history entry with no state for a new push,** so a Back that a block held was reverted the wrong way in two Play tests whose memory history had an unmarked first entry. The browser marks its first entry when the Router starts; the tests now mark it as well (see "Constraints").
 - **`bun run check` passed** (1,939 tests). `vite build` bundles 844 kB of JavaScript, 277 kB gzipped, against 827 and 269 at `17c7b71` built the same way, and none of Effect UI's development modules. `vite` serves the app and the workbench with the DevTools plugin from `@effect/ui-devtools` 4.2.1.
 - **Not run: the full mutation run and `bun run test:integration`,** which a minor move of `effect` calls for ([decision 0012](decisions/0012-keeping-dependencies-current.md)). The owner left both to the next upgrade pass, which runs them once over everything it moves, 4.2.1 included, and needs the integration suite anyway for Alchemy beta.88. CI's incremental mutation job does not see the move, and `staging` and `production` take 4.2.1 at their next deploy.
+
+## Verified in the upgrade pass of 2026-12-17
+
+Run in this workspace, the same day as the Effect UI move. Nothing was deployed except the integration suite's own stages, destroyed afterward, and the account's state store, upgraded in place.
+
+- **Moved:** `alchemy`, `@alchemy.run/cloudflare` and `@alchemy.run/test` beta.87 to beta.88, `@distilled.cloud/cloudflare` rc.20 to rc.23 (the provider's pin), `@effect/tsgo` 0.74.1 to 0.78.0, `oxlint` 1.95.0 to 1.97.0, `tsrs` `tsrs5` to `rc.3`, `@cloudflare/oxlint-config` 0.2.0 to 0.3.0, `oxfmt` 0.81.0 to 0.83.0, `knip` 6.49.0 to 6.56.2, `lefthook` 2.2.4 to 2.3.3, `vite` 8.4.0 to 8.4.4, `@cloudflare/workers-types` 5.20261129.1 to 5.20261216.1, `actions/setup-node` v7.1.0 to v7.2.0, and CI's Node 26.14.0 to 26.15.1. `bun run check` passed (1,939 tests) with no change to the code and no file reformatted. `@effect/tsgo` 0.78.0 adds three suggestions, not errors: `preferTypedSchemaDecoder` twice in `packages/core/src/Value.test.ts` and `schemaNumber` once in `apps/web/src/pages/recipes/drafts.play.test.ts`.
+- **Held:** `oxlint` at 1.97.0 and `tsrs` at `rc.3`, the highest `@effect/tsgo` 0.78.0 supports (1.98.0 and `rc.5` are out); `@distilled.cloud/cloudflare` at rc.23, the version the provider pins (rc.24 is out). TypeScript stays at 7.0.2, the latest stable release.
+- **Alchemy beta.88's breaking changes** ([release notes](https://github.com/alchemy-run/alchemy/releases/tag/v2.0.0-beta.88)) touch nothing here except the state store. The rest are for providers and modules not used (AI, AWS, GCP, Domain, Rivet, Fly Sprites, E2B, containers), `alchemy state read` masking secrets unless `--reveal`, and runtime `Config` reading env strings exactly as set (alchemy-run/alchemy#3518): the engine reads its env from `Cloudflare.WorkerEnvironment` as strings, which that does not touch. Beta.88 needs `effect ~4.2.0`, and its new peers (`@alchemy.run/frontend-frameworks`, `ws`, `@opentui/core`) are optional.
+- **The state store moved from v8 to v9,** on the owner's word: beta.88 refused the v8 store, and `bunx alchemy state bootstrap --backend cloudflare` upgraded it in place, records kept. v9 marks records that may hold secrets encrypted by a client's `StateEncryption`, so that an Alchemy older than beta.88 refuses the store (see "Constraints").
+- **`bun run test:integration`** failed its first run on one test, 15 of 16 passing: the run killed in the middle of a step got `500 EngineDefect` from `POST /api/runs`, 0.7 s into the test, right after the previous test had redeployed the stage. The stage was destroyed with its log, so the cause is not known. Run again with the stage kept, all 16 passed in 669 s; the Engine's log showed no error, and the stage was destroyed by hand. Earlier passes had not seen it; if it comes back, keep the stage (`NO_DESTROY=1`) and read `bunx alchemy logs -r Engine` before destroying. This run also covers `effect` 4.2.1, which the Effect UI move left to this pass.
+- **Not run: the full mutation run** (`bun run mutate --force`) that `effect`'s minor move to 4.2 calls for ([decision 0012](decisions/0012-keeping-dependencies-current.md)). The owner left it for later this day; it stays owed (see "Dependencies" in [plan.md](plan.md#dependencies)).
 
 ## Not yet verified
 
