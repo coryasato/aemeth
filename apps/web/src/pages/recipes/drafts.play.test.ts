@@ -40,7 +40,7 @@ const where = (history: ReturnType<typeof Router.memoryHistory>) =>
   history.entries()[history.index()];
 
 /** The version a start sent. */
-const versionSent = Schema.decodeUnknownSync(Schema.Struct({ version: Schema.Number }));
+const versionSent = Schema.decodeUnknownSync(Schema.Struct({ version: Schema.Finite }));
 
 /** The board's draft of the drill, which holds and changes four things of v3. */
 const withWired = (): EngineState => {

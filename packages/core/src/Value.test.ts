@@ -260,8 +260,8 @@ describe("ResourceValue", () => {
       const kind = typeof json === "object" && json !== null && "kind" in json ? json["kind"] : "";
       const fits =
         typeof kind === "string" &&
-        Result.isSuccess(Schema.decodeUnknownResult(DataType)({ _tag: "Resource", kind })) &&
-        valueFits(Schema.decodeUnknownSync(DataType)({ _tag: "Resource", kind }), json);
+        Result.isSuccess(Schema.decodeResult(DataType)({ _tag: "Resource", kind })) &&
+        valueFits(Schema.decodeSync(DataType)({ _tag: "Resource", kind }), json);
       expect([json, reads(json)]).toEqual([json, fits]);
     }
   });
