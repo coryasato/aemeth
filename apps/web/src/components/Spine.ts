@@ -7,9 +7,9 @@ import type { PathMarks } from "#domain/spine";
 import type { ValueColumn } from "#domain/values";
 import { cancelKey } from "@aemeth/spine";
 import type { Box, Card, SpineLayout, Terminal, WayTarget } from "@aemeth/spine";
-import type { View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
-import { SortableList } from "@effect/ui-kit";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
+import { SortableList } from "effect/ui/kit";
 import { Icon } from "./icons";
 
 /**

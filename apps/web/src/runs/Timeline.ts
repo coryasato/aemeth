@@ -3,7 +3,7 @@ import { Icon } from "#components/icons";
 import type { IconName } from "#components/icons";
 import { duration } from "#domain/time";
 import type { AttemptView, Timeline, TimelineRow } from "#domain/timeline";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { scaleOf } from "./axis";
 import type { Scale } from "./axis";
 

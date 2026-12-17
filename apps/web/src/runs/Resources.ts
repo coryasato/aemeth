@@ -7,7 +7,7 @@ import { opSymbol } from "#domain/resources";
 import type { Cell, Resource, Resources, Touched } from "#domain/resources";
 import type { Timeline, TimelineRow } from "#domain/timeline";
 import type { OwnResource } from "@aemeth/core";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { lookOf } from "./Timeline";
 
 const opWords = (touched: Touched): string =>

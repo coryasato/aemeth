@@ -2,7 +2,7 @@ import { replay, RunEvent, RunId } from "@aemeth/core";
 import { ApiRefused, refusalOf } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Effect, Result, Schema } from "effect";
 import type { Cause } from "effect";
 import type { AsyncResult } from "effect/reactivity";

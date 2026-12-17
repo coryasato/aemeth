@@ -1,6 +1,6 @@
 import type { RunSummary } from "@aemeth/core";
 import type { ReadAttention } from "#domain/lists";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { RunRow } from "./RunRow";
 
 /** How many runs the card shows before it says how many more there are (design decision 61). */

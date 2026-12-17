@@ -1,7 +1,7 @@
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
-import { Router } from "@effect/ui";
+import { Router } from "effect/ui";
 import { Effect } from "effect";
 import { ApiRefused } from "#domain/refusal";
 import { refusal } from "#domain/wording";

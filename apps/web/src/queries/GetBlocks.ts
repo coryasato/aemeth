@@ -1,7 +1,7 @@
 import { BlockCatalog } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { mayAnswerLater } from "./GetRunEvents";
 import { Effect } from "effect";
 

@@ -1,6 +1,6 @@
-import type { View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
-import { AlertDialog } from "@effect/ui-kit";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
+import { AlertDialog } from "effect/ui/kit";
 
 /**
  * A decision's dialog (design decision 17): what will happen, then the way back and the button

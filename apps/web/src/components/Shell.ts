@@ -1,5 +1,5 @@
-import type { View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
 import { Actor } from "./StateChip";
 import { Icon, Seal } from "./icons";
 import type { IconName } from "./icons";

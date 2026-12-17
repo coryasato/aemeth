@@ -1,7 +1,7 @@
 import { StepId } from "@aemeth/core";
-import { Router } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import { Router } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Layer, Schema } from "effect";
 import { AppRoute } from "../../routes";
 import { engineWithDrafts } from "../../testing/editorPages";

@@ -2,7 +2,7 @@ import { Icon } from "#components/icons";
 import { Words } from "#components/Sentence";
 import type { Checked } from "#domain/checks";
 import type { Check } from "#domain/spine";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { RecipeEditorMessage as Message } from "./editorModel";
 import type { RecipeEditorMessage } from "./editorModel";
 

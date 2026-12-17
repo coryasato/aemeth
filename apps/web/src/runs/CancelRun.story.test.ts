@@ -1,6 +1,6 @@
 import { cancelWords } from "#domain/consequences";
 import { timelineOf } from "#domain/timeline";
-import { Story } from "@effect/ui/testing";
+import { Story } from "effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { validOf } from "../testing/logs";

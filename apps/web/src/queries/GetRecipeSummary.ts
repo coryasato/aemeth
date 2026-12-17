@@ -2,7 +2,7 @@ import { isPublished, PublishedRecipeSummary, RecipeId } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { RecipesTag, RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Effect, Schema } from "effect";
 
 /**

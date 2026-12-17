@@ -1,6 +1,6 @@
 import type { RunState } from "@aemeth/core";
 import { stateLabel } from "#domain/wording";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Icon } from "./icons";
 import type { IconName } from "./icons";
 

@@ -1,6 +1,6 @@
 import { ago, clockSeconds } from "#domain/time";
-import { Subscription, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Subscription, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Clock, Effect, Schema, Stream } from "effect";
 
 const UpdatedAtMessage = UiSchema.TaggedEnum({ Ticked: { now: Schema.Finite } });

@@ -1,7 +1,7 @@
 import { renameStep, StepId } from "@aemeth/core";
 import type { Recipe } from "@aemeth/core";
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { AppRoute } from "../routes";

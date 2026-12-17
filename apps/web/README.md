@@ -4,7 +4,7 @@ The Effect UI app ([decision 0011](../../docs/decisions/0011-effect-ui.md), [dec
 
 It imports `packages/core` for the API's Schemas and for `replay`, `validate` and the rest, so it restates no rule of a recipe. It talks to the engine under `/api` on its own origin: the engine's Worker serves both.
 
-Laid out as Effect UI's guide says (`node_modules/@effect/ui/AGENTS.md`): `routes.ts` and `App.ts`; `domain/` for pure functions over core's types; `services/Api.ts`, the one door to the engine; `queries/`; `components/` shared by pages; `pages/` by URL; `runs/` for the run list's view functions; `styles/` for the tokens, the stylesheet and the fonts; `testing/` for fixtures and a fake engine.
+Laid out as Effect UI's guide says (`node_modules/effect/AGENTS.md`, "Building user interfaces with `effect/ui`"): `routes.ts` and `App.ts`; `domain/` for pure functions over core's types; `services/Api.ts`, the one door to the engine; `queries/`; `components/` shared by pages; `pages/` by URL; `runs/` for the run list's view functions; `styles/` for the tokens, the stylesheet and the fonts; `testing/` for fixtures and a fake engine.
 
 | Command, from this folder | What it does |
 |---|---|

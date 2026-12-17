@@ -3,7 +3,7 @@ import { Icon } from "#components/icons";
 import type { IconName } from "#components/icons";
 import { clock, dayLabel, dayOf } from "#domain/time";
 import { stateLabel } from "#domain/wording";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { AppRoute } from "../routes";
 
 const runIcon = {

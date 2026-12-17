@@ -1,7 +1,7 @@
 import { Me } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Effect } from "effect";
 
 /** Who the engine says is signed in. It does not change while the page is open. */

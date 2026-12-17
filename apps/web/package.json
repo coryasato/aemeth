@@ -25,16 +25,14 @@
   "dependencies": {
     "@aemeth/core": "workspace:*",
     "@aemeth/spine": "workspace:*",
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82",
-    "effect": "4.1.7"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@aemeth/blocks": "workspace:*",
     "@aemeth/recipes": "workspace:*",
-    "@effect/platform-node": "4.1.7",
-    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82",
-    "@effect/vitest": "4.1.7",
+    "@effect/platform-node": "4.2.1",
+    "@effect/ui-devtools": "4.2.1",
+    "@effect/vitest": "4.2.1",
     "vite": "8.4.0",
     "vitest": "5.1.2"
   }

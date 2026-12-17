@@ -3,7 +3,7 @@ import { ReadRunsPage } from "#domain/lists";
 import { ApiRefused } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Clock, Effect, Option, Schema } from "effect";
 
 /** How many runs a page of the list holds: the engine's default. */

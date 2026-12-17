@@ -10,7 +10,7 @@
     "@aemeth/engine": "workspace:*",
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
     "alchemy": "2.0.0-beta.87",
-    "effect": "4.1.7"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@aemeth/core": "workspace:*",
@@ -18,7 +18,7 @@
     "@alchemy.run/test": "2.0.0-beta.87",
     "@cloudflare/workers-types": "5.20261129.1",
     "@distilled.cloud/cloudflare": "1.0.0-rc.20",
-    "@effect/vitest": "4.1.7",
+    "@effect/vitest": "4.2.1",
     "vitest": "5.1.2"
   }
 }

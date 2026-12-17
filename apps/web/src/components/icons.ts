@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 
 // Aemeth's icons: outlines after Tabler's (MIT), drawn on a 24-unit grid with a 2-unit stroke in
 // the text's color (design decision 15). Each is its shapes as data, drawn by `Icon`.

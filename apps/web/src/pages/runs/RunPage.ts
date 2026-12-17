@@ -34,8 +34,8 @@ import { GetRunEvents } from "#queries/GetRunEvents";
 import { GetRunRecipe } from "#queries/GetRunRecipe";
 import { GetRunSummary } from "#queries/GetRunSummary";
 import { Api } from "#services/Api";
-import { Command, Component, Head, Mount, Router, Subscription, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Command, Component, Head, Mount, Router, Subscription, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Clock, Effect, Layer, Option, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { AppRoute, RunView } from "../../routes";
@@ -252,6 +252,26 @@ export const RunPageNoDeps = Html.component({
   },
   // What was being considered before Back is not being considered after it, nor a press.
   restore: (model) => ({ ...model, considering: null, grip: { _tag: "Free" as const } }),
+  // The event log outlives the view leaving it out: its filters are kept while the timeline or
+  // the resources are shown. It is bound once the run's events have been read.
+  children: ($) => {
+    const events = Option.getOrUndefined(AsyncResult.value($.queries.events));
+    return {
+      log:
+        events !== undefined &&
+        Component.child(EventLog, {
+          key: "log",
+          props: {
+            runId: $.props.route.params.runId,
+            events,
+            selected: $.props.route.search.event ?? null,
+            timeZone: $.props.timeZone,
+            live: !isOver(events),
+          },
+          onEmit: { Picked: ({ seq }) => RunPageMessage.PickedLogEvent({ seq }) },
+        }),
+    };
+  },
 }).make({
   init: () => ({
     now: 0,
@@ -497,23 +517,10 @@ export const RunPageNoDeps = Html.component({
     }
     const stale = AsyncResult.isFailure(events) ? wordsOf(refusalOf(events.cause)) : null;
     const log = known;
-    const over = isOver(log);
     const now = Math.max(model.now, log.at(-1)?.at ?? 0);
 
-    const logTab = () =>
-      h.keepAlive((s) =>
-        EventLog(s, {
-          key: "log",
-          props: {
-            runId,
-            events: log,
-            selected: search.event ?? null,
-            timeZone: zone,
-            live: !over,
-          },
-          onEmit: { Picked: ({ seq }) => RunPageMessage.PickedLogEvent({ seq }) },
-        }),
-      );
+    // Bound in `children`, so its filters survive the timeline being shown in its place.
+    const logTab = () => h.children.log();
 
     // A log the recipe cannot explain is still the engine's facts: it is shown, as events alone.
     const eventsOnly = (says: string, next: string) =>

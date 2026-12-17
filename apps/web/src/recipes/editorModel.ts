@@ -11,7 +11,7 @@ import {
 import { CheckFieldName, DeclarableRule, DetailsField } from "#domain/details";
 import { ApiRefusal } from "#domain/refusal";
 import { Theme } from "#domain/theme";
-import { Router, UiSchema } from "@effect/ui";
+import { Router, UiSchema } from "effect/ui";
 import { Schema } from "effect";
 
 // The editor's Model and Messages (M4, "The web app"; design/builder.md, "The editor"), apart

@@ -8,8 +8,8 @@ import type { Resources } from "#domain/resources";
 import { clockSeconds, dayLabel, dayOf, duration } from "#domain/time";
 import type { Timeline } from "#domain/timeline";
 import { afterBadge, trackBadge } from "#domain/wording";
-import type { View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
 
 /** A value of a run's inputs as its header writes it: a resource by its id, a text as itself. */
 const inputWords = (value: unknown): string =>

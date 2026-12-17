@@ -2,7 +2,7 @@ import { RunId, RunSummary } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { mayAnswerLater } from "./GetRunEvents";
 import { Effect, Schema } from "effect";
 

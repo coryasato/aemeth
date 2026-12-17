@@ -1,6 +1,6 @@
 import type { OwnKnown, OwnMark as Mark } from "#domain/own";
 import { ownNotKnownWords } from "#domain/own";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Seal } from "./icons";
 
 /**

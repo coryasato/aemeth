@@ -2,7 +2,7 @@ import { RecipesResponse } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { RecipesTag } from "#domain/tags";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Effect } from "effect";
 
 /** Every recipe file the engine has: a row's title, and the recipe picker. */

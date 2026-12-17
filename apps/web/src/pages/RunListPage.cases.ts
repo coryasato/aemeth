@@ -1,6 +1,6 @@
-import { Router, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import { Router, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Layer, Schema } from "effect";
 import { Api } from "#services/Api";
 import { AppRoute } from "../routes";

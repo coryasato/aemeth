@@ -1,4 +1,4 @@
-import { Mount } from "@effect/ui";
+import { Mount } from "effect/ui";
 import { Effect, Queue, Stream } from "effect";
 
 /** Where the page, the gate and the run's panel are, in the window's pixels. */

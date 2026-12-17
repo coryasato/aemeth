@@ -1,7 +1,7 @@
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Component } from "@effect/ui";
-import { Locator } from "@effect/ui/testing";
-import { VirtualList, VirtualListEvents } from "@effect/ui-kit";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Component } from "effect/ui";
+import { Locator } from "effect/ui/testing";
+import { VirtualList, VirtualListEvents } from "effect/ui/kit";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { detailOf, filterEvents, noFilter, offsetOf } from "#domain/eventLog";
@@ -30,6 +30,8 @@ const scrolled = (atEnd: boolean) =>
     offset: atEnd ? 400 : 0,
     height: 300,
     length: 700,
+    // How far the viewport's start is into `first`: the first row is at the top.
+    firstOffset: atEnd ? 400 : 0,
     scrolling: false,
   });
 

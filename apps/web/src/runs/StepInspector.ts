@@ -6,7 +6,7 @@ import { declares } from "#domain/consequences";
 import { detailOf, offsetOf, stepOfEvent } from "#domain/eventLog";
 import { clockSeconds, duration } from "#domain/time";
 import type { AttemptView, Timeline, TimelineRow } from "#domain/timeline";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Option, Schema } from "effect";
 import { lookOf } from "./Timeline";
 

@@ -2,7 +2,7 @@ import type { RunSummary } from "@aemeth/core";
 import { Actor, StateChip } from "#components/StateChip";
 import { stateLabel } from "#domain/wording";
 import { clock, duration } from "#domain/time";
-import { Html } from "@effect/ui/html";
+import { Html } from "effect/ui/html";
 
 /** A row of the run list, by its run, for the focus to be moved to. */
 export const RunRowRef = Html.ref("RunRow", "a");

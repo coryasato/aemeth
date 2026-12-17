@@ -169,7 +169,7 @@ One thing the board's first draft showed and the index cannot give: "3 steps und
 
 ```ts
 import { RecipeId, RunId, StepId } from "@aemeth/core"
-import { Route } from "@effect/ui"
+import { Route } from "effect/ui"
 import { Effect, Schema } from "effect"
 import { IndexedState } from "./api.ts"
 
@@ -231,8 +231,8 @@ The boards: [the run list](https://claude.ai/artifact/NKimxDG8LJ82PGLpSCVMKg#art
 
 ```ts
 import { Name, RunEvent, RunId, StepId } from "@aemeth/core"
-import { Command, Query, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Command, Query, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { Context, Effect, Schema } from "effect"
 import { ApiRefused, Refusal } from "./api.ts"
 
@@ -392,8 +392,8 @@ After `Answered` the panel is at `Choosing` for a moment only: the Command inval
 
 ```ts
 import { RunEvent, RunId } from "@aemeth/core"
-import { Command, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { Effect, Schema } from "effect"
 import { Refusal } from "./api.ts"
 import { Api, Consequence, RunsTag } from "./GatePanel.ts"
@@ -475,8 +475,8 @@ The button is drawn while the run is not final. When `wouldNot` is set, the dial
 
 ```ts
 import { type Recipe, RecipeId, replay, RunEvent, RunId, type RunState, StepId } from "@aemeth/core"
-import { Command, Query, Router, Subscription, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Command, Query, Router, Subscription, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { Context, Effect, Result, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {

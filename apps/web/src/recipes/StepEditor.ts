@@ -15,7 +15,7 @@ import {
 import type { Source, SourceGroup, Target } from "#domain/editor";
 import { kindOf } from "#domain/resources";
 import { touchesOf } from "#domain/spine";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { RecipeEditorMessage as Message } from "./editorModel";
 import type { RecipeEditorMessage, RecipeEditorModel } from "./editorModel";
 

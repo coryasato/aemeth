@@ -9,8 +9,8 @@ import { ApiRefusal } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
 import { wordsOf } from "#domain/wording";
 import { Api } from "#services/Api";
-import { Command, Component, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
 
 /** The two answers a gate takes. */

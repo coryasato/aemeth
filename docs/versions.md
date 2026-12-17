@@ -1,24 +1,24 @@
 # Versions
 
-Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. Upgraded in the first weekly pass on 2026-11-26, when Effect UI replaced Foldkit, and Effect UI's snapshot verified again in M3 Part A on 2026-11-30 ([decision 0011](decisions/0011-effect-ui.md)). Upgraded again in the pass of 2026-12-01. Use the latest release that satisfies every constraint here, pin exact versions (Effect UI to a commit), and update this file when anything changes. `bun run deps` lists what has moved; the weekly pass is [decision 0012](decisions/0012-keeping-dependencies-current.md).
+Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on 2026-11-24 and in M2 Part C on 2026-11-25, with no change. Upgraded in the first weekly pass on 2026-11-26, when Effect UI replaced Foldkit, and Effect UI's snapshot verified again in M3 Part A on 2026-11-30 ([decision 0011](decisions/0011-effect-ui.md)). Upgraded again in the pass of 2026-12-01. Effect UI moved into `effect` 4.2.1 on 2026-12-17, in a session of its own, with every `@effect/*` package. Use the latest release that satisfies every constraint here, pin exact versions, and update this file when anything changes. `bun run deps` lists what has moved; the weekly pass is [decision 0012](decisions/0012-keeping-dependencies-current.md).
 
 ## Verified
 
 | Package | Version | Notes |
 |---|---|---|
-| `effect` | 4.1.7 | Stable since 4.0.0 on 2026-10-01 |
+| `effect` | 4.2.1 | Stable since 4.0.0 on 2026-10-01. Holds Effect UI as `effect/ui` since 4.2.0 (2026-12-02) |
 | `alchemy` | 2.0.0-beta.87 | Beta, breaking changes expected. Peer: `effect ^4.1.4` |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.87 | Alchemy's Cloudflare provider, a separate package. Peers: `alchemy` at the same version, `effect ^4.1.4`, `@effect/platform-bun`, `@effect/platform-node`, `vite ^7 \|\| ^8`. A dependency of `apps/engine` and `infra` since M2 Part C |
 | `@alchemy.run/test` | 2.0.0-beta.87 | Alchemy's test harness: deploys a stack to a stage, runs a suite, destroys it. Used through its Vitest adapter, on Node. Dev dependency of `infra` |
-| `@effect/platform-bun`, `@effect/platform-node` | 4.1.7 | Peers of the Alchemy provider; nothing here imports them. `@effect/platform-node` is also a dev dependency of `apps/web`, for Effect UI's DevTools server |
-| `@effect/sql-sqlite-node` | 4.1.7 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
+| `@effect/platform-bun`, `@effect/platform-node` | 4.2.1 | Peers of the Alchemy provider; nothing here imports them. `@effect/platform-node` is also a dev dependency of `apps/web`, for Effect UI's DevTools server |
+| `@effect/sql-sqlite-node` | 4.2.1 | SQLite through Node's own `node:sqlite`, no native build. Dev dependency of `apps/engine`: the engine's SQL log is tested on it |
 | `@cloudflare/workers-types` | 5.20261129.1 | The Workers runtime's global types, for `apps/engine`, `packages/blocks` and `infra`. The packages that bring it in ask for a caret range, so one copy is installed |
 | `@distilled.cloud/cloudflare` | 1.0.0-rc.20 | An Effect client for the Cloudflare REST API, a dependency of the provider. The integration suite lists and deletes D1 databases with it (`infra`, dev only); the D1 blocks use a client of Aemeth's own (M2 decision 36). Held at the version the provider pins: see "Constraints" |
-| `@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools` | snapshot `9a74c82` (2026-11-30) | Not on npm: `https://pkg.pr.new/Effect-TS/ui/<package>@<sha>`, all three at one commit. Dependencies of `apps/web` since 2026-12-01 (`@effect/ui-devtools` a dev one), the newest commit of the archived `Effect-TS/ui` with a snapshot, imported since M3 Part D. Peer: `effect ^4.1.4` (`@effect/ui-kit` `^4.1.6`); `@effect/ui-devtools/node`, whose Vite plugin serves the workbench, also needs `@effect/platform-node`, a dev dependency of `apps/web` since M3 Part D. Replaces `foldkit` 0.171.0 and its packages ([decision 0011](decisions/0011-effect-ui.md)). Moving into `effect` itself: see "Constraints" |
+| `@effect/ui-devtools` | 4.2.1 | Effect UI's DevTools, released from the Effect monorepo with every `@effect/*` package. Peers: `effect ^4.2.1`, `@effect/platform-node ^4.2.1`. Dev dependency of `apps/web`: `@effect/ui-devtools/node`'s Vite plugin serves the inspector and the workbench. Effect UI itself is `effect/ui` ([decision 0011](decisions/0011-effect-ui.md)); the archived `Effect-TS/ui` snapshots (`@effect/ui`, `@effect/ui-kit`, last at `9a74c82`) were removed on 2026-12-17 |
 | `happy-dom` | 21.0.4 | For Effect UI's `ssr` tests only; Story, Scene and Play tests run in Node without it. Not yet a dependency |
-| `@effect/platform-cloudflare` | 4.1.7 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
-| `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.1.7 | |
-| `@effect/vitest` | 4.1.7 | Requires Vitest 5 |
+| `@effect/platform-cloudflare` | 4.2.1 | Experimental: may break in patch releases. Optional peer: `@alchemy.run/cloudflare >=2.0.0-beta.85 <3` |
+| `@effect/sql-d1`, `@effect/sql-sqlite-do`, `@effect/sql-pg` | 4.2.1 | |
+| `@effect/vitest` | 4.2.1 | Requires Vitest 5 |
 | `@effect/tsgo` | 0.74.1 | Replaces the Effect language service on TypeScript 7. Run as `effect-tsgo tsc` |
 | `typescript` | 7.0.2 | 7.1 is in beta; `@effect/tsgo` 0.74.1 supports `7.1.0-beta`. Has no JS API |
 | `oxlint` | 1.95.0 | The highest `@effect/tsgo` 0.74.1 supports; 1.96.0 is out |
@@ -35,12 +35,12 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 
 ## Constraints
 
-- **`effect` and every `@effect/*` package move together, at one exact version.** Since 4.1.7 the `@effect/*` packages need `effect ^4.1.7`. Alchemy accepts `^4.1.4` and Effect UI `^4.1.4`.
-- **Effect UI is moving into the `effect` package, and is not taken from there yet.** `Effect-TS/ui` was archived on 2026-12-01: [Effect-TS/effect#11180](https://github.com/Effect-TS/effect/pull/11180), merged that day, moved `@effect/ui` and `@effect/ui-kit` into `effect` as the modules `effect/ui`, `effect/ui/html`, `effect/ui/testing`, `effect/ui/html/testing` and `effect/ui/kit` (all `@stability unstable`), and the hosts to `packages/ui/*` of that repository: `@effect/ui-devtools`, `@effect/ui-native`, `@effect/ui-opentui`, still packages of their own. No `effect` release has them yet (4.1.7 has no `./ui` export). The monorepo's snapshots do, but they call themselves `effect` 4.1.7, are unreleased code, and would put `packages/core`, the engine and the deployed Worker on them too. So `apps/web` stays on the archived repository's last snapshots (`@effect/ui` and its packages) for now, by the owner's choice. **The owner says when the team announces that the move is ready;** until then no session switches. The switch is a session of its own: every `@effect/ui` and `@effect/ui-kit` import becomes `effect/ui...`, the `@effect/ui` peer and the knip entry go, `allowedExperimentalApis` becomes an unstable-API allowance for `effect/ui`, `virtual:@effect/ui/document` becomes `virtual:effect/ui/document`, and `@effect/ui-devtools` moves to the snapshot or release of the monorepo's. `HtmlServerVite` there no longer adds dependents of Effect UI to `ssr.noExternal`.
-- **Effect UI is installed from snapshots, pinned to a commit** ([decision 0011](decisions/0011-effect-ui.md)): `https://pkg.pr.new/Effect-TS/ui/<package>@<short sha>`, never `@main`, every Effect UI package at the same commit. A snapshot of a commit exists a few minutes after it lands on `main`; `bun run deps` takes the newest one that has. Bun installs the URLs and records each tarball's integrity in `bun.lock`. The packages are versioned `0.0.0`, so their peer ranges say nothing: the commit is the version.
-- **The npm package `effect-ui` is not Effect UI.** It is an unrelated package from 2022. Effect UI is `@effect/ui`, and is not on npm yet.
+- **`effect` and every `@effect/*` package move together, at one exact version,** `@effect/ui-devtools` among them. Since 4.2.1 the `@effect/*` packages need `effect ^4.2.1`. Alchemy beta.87 accepts `^4.1.4`; beta.88 asks for `~4.2.0`.
+- **Effect UI is part of `effect`,** since 4.2.0: the modules `effect/ui`, `effect/ui/html`, `effect/ui/kit`, `effect/ui/testing` and `effect/ui/html/testing` ([Effect-TS/effect#11180](https://github.com/Effect-TS/effect/pull/11180) moved them from the archived `Effect-TS/ui`). It moves when `effect` moves, and its hosts are `@effect/*` packages of their own: `@effect/ui-devtools` here. Every module is marked experimental and may break in any release, so a move of `effect` reads what changed in `packages/effect/src/ui` first. A production build takes `effect`'s `production` import condition, which leaves Effect UI's development checks out.
+- **Effect UI's Router reads each history entry's place from its state** (`{ "effect/ui": { index } }`). An entry with none is taken for a push it did not make, so a test that builds a `Router.memoryHistory` by hand gives every entry its place, as the Router gives it in a browser.
+- **The npm package `effect-ui` is not Effect UI.** It is an unrelated package from 2022. Effect UI is `effect/ui`, in `effect`.
 - **Effect UI needs `strict` and `exactOptionalPropertyTypes`,** which `tsconfig.base.json` already sets, and the DOM in `lib` for `apps/web`.
-- **`@effect/tsgo` reports every Effect UI API as experimental** (`experimentalApiUsage`, a warning). `apps/web` allows `@effect/ui` by name in `allowedExperimentalApis` when it adds the dependency.
+- **`@effect/tsgo` reports every Effect UI API as experimental** (`experimentalApiUsage`, a warning). `apps/web` allows `effect/ui` and `@effect/ui-devtools` by name in `allowedExperimentalApis`; `effect/ui` needs no unstable-API allowance.
 - **Foldkit 0.x** gets critical fixes only, until Effect UI ships with an upgrade guide. It is not used here.
 - **Several Effect modules are marked unstable** and may break in minor releases: `effect/rpc`, `effect/http`, `effect/http-api`, `effect/workflow`, `effect/cluster`, `effect/sql`, `effect/cli`, `effect/ai`. The paths are not under `effect/unstable/`.
 - **Alchemy does not run inside a Worker.** Its plan and apply functions need Node or Bun.
@@ -207,6 +207,17 @@ Read from the installed packages and run in the scratchpad; details in [mileston
 - **The autosave pattern** is `Subscription.make(name, model.edits, () => Stream.fromEffect(Effect.as(Effect.sleep("2 seconds"), …)))`, from Effect UI's own note editor in `ai-docs`.
 - **`@alchemy.run/cloudflare` beta.87's D1 client has `batch(statements)`,** which D1 runs as one transaction.
 
+## Verified in the Effect UI move (2026-12-17)
+
+Run in this workspace, in a session of its own before the upgrade pass, once the owner said the move was ready. Nothing was deployed.
+
+- **Moved:** `effect` and every `@effect/*` package 4.1.7 to 4.2.1, the newest release (2026-12-06), whose `exports` have `./ui`, `./ui/html`, `./ui/kit`, `./ui/testing` and `./ui/html/testing`. `@effect/ui` and `@effect/ui-kit` at snapshot `9a74c82` were removed, and `@effect/ui-devtools` moved from that snapshot to its npm release 4.2.1. Bun 1.4.5 installed it with no peer warning; Alchemy stays at beta.87, which accepts `effect ^4.1.4`.
+- **Imports:** `@effect/ui...` became `effect/ui...` and `@effect/ui-kit` became `effect/ui/kit`, with no export renamed. `effect/ui` is allowed as experimental for `apps/web`; its uses are reported as experimental, not unstable. `apps/web` has no `virtual:@effect/ui/document` and no `ssr.noExternal`, and knip had no entry for the old packages.
+- **Changed APIs:** `h.keepAlive` is gone. A child that keeps its state while the view leaves it out is bound in the definition's `children` with `Component.child` and placed with `h.children.<name>()`: the run page's event log. `VirtualList`'s `Scrolled` event has `firstOffset`, how far the viewport's start is into `first`. `Router.blocked`, `Router.Retry` and `BrowserHost.mount` are unchanged.
+- **The Router took a history entry with no state for a new push,** so a Back that a block held was reverted the wrong way in two Play tests whose memory history had an unmarked first entry. The browser marks its first entry when the Router starts; the tests now mark it as well (see "Constraints").
+- **`bun run check` passed** (1,939 tests). `vite build` bundles 844 kB of JavaScript, 277 kB gzipped, against 827 and 269 at `17c7b71` built the same way, and none of Effect UI's development modules. `vite` serves the app and the workbench with the DevTools plugin from `@effect/ui-devtools` 4.2.1.
+- **Not run: the full mutation run and `bun run test:integration`,** which a minor move of `effect` calls for ([decision 0012](decisions/0012-keeping-dependencies-current.md)). The owner left both to the next upgrade pass, which runs them once over everything it moves, 4.2.1 included, and needs the integration suite anyway for Alchemy beta.88. CI's incremental mutation job does not see the move, and `staging` and `production` take 4.2.1 at their next deploy.
+
 ## Not yet verified
 
 - A Worker's `assets` with its own code first, on Cloudflare itself: run under `alchemy dev` only in M3 Part A. Check C3 of M3.
@@ -219,7 +230,7 @@ Read from the installed packages and run in the scratchpad; details in [mileston
 
 - Effect: https://effect.website and https://github.com/Effect-TS/effect
 - Alchemy: https://alchemy.run and https://alchemy.run/llms.txt
-- Effect UI: `node_modules/@effect/ui/AGENTS.md` once installed (it matches the snapshot); before that, `LLMS.md` and `ai-docs/` at the pinned commit of https://github.com/Effect-TS/ui, and https://ui.effect.website (the launch post: what changed from Foldkit 0.x)
+- Effect UI: "Building user interfaces with `effect/ui`" in `node_modules/effect/AGENTS.md` and the guides it links under `node_modules/effect/ai-docs/src/90_ui/` (they match the installed release); `packages/effect/src/ui` at the release's tag in https://github.com/Effect-TS/effect for what changed
 - Foldkit 0.x, for comparison only: https://foldkit.dev/llms.txt, https://github.com/foldkit/foldkit
 - Cloudflare Artifacts: https://developers.cloudflare.com/artifacts/
 - Cloudflare Workers, Durable Objects, D1 and R2: https://developers.cloudflare.com/llms.txt

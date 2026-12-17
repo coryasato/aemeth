@@ -3,7 +3,7 @@ import { ReadRunsPage } from "#domain/lists";
 import { ApiRefused } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Clock, Effect } from "effect";
 
 /** How many of a recipe's runs its page marks in its rail. */

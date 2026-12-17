@@ -1,6 +1,6 @@
 import { InvariantRef, Name, namesOf, sameType } from "@aemeth/core";
 import type { BlockSpec, DataType, Recipe, StepId } from "@aemeth/core";
-import { UiSchema } from "@effect/ui";
+import { UiSchema } from "effect/ui";
 import { Option, Schema } from "effect";
 import { kindOf } from "./resources";
 

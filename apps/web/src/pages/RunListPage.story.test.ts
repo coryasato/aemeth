@@ -1,6 +1,6 @@
-import { Router } from "@effect/ui";
-import { HtmlCommand } from "@effect/ui/html";
-import { Story } from "@effect/ui/testing";
+import { Router } from "effect/ui";
+import { HtmlCommand } from "effect/ui/html";
+import { Story } from "effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { AppRoute } from "../routes";

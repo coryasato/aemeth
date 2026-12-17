@@ -1,6 +1,6 @@
 import type { Theme } from "#domain/theme";
 import { themeLabel } from "#domain/theme";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Icon } from "./icons";
 
 /**

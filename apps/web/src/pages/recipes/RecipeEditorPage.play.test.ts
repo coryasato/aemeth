@@ -1,6 +1,6 @@
-import { Router } from "@effect/ui";
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { Router } from "effect/ui";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
@@ -26,10 +26,13 @@ const appAt = (url: string, state: EngineState = engineWithDrafts(now)) => {
 
 /**
  * Puts a second entry on the history as the router writes one, with its place in it, so that
- * going back from it is a move the router can tell from staying.
+ * going back from it is a move the router can tell from staying. The first entry is given its
+ * place too, as the router gives it in a browser: an entry with none is one the router takes for
+ * a new push.
  */
 const arrive = (history: ReturnType<typeof Router.memoryHistory>, url: string) => {
-  history.push(url, { "@effect/ui": { index: 1 } });
+  history.replace(history.current().url, { "effect/ui": { index: 0 } });
+  history.push(url, { "effect/ui": { index: 1 } });
 };
 
 const props = Effect.map(Router.props(AppRoute), ({ route }) => ({

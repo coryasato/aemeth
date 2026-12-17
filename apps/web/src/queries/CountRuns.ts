@@ -2,7 +2,7 @@ import { CountsResponse, RecipeId } from "@aemeth/core";
 import { ApiRefused } from "#domain/refusal";
 import { RunsTag } from "#domain/tags";
 import { Api } from "#services/Api";
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Effect, Schema } from "effect";
 
 /** How many runs are in each state the index holds, for the list's filters (design decision 59). */

@@ -1,9 +1,9 @@
 import { RunEvent, RunId } from "@aemeth/core";
 import { detailOf, filterEvents, offsetOf, stepOfEvent } from "#domain/eventLog";
 import { clockSeconds } from "#domain/time";
-import { Command, Component, UiSchema } from "@effect/ui";
-import { Html, HtmlFiles } from "@effect/ui/html";
-import { VirtualList } from "@effect/ui-kit";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html, HtmlFiles } from "effect/ui/html";
+import { VirtualList } from "effect/ui/kit";
 import { Schema } from "effect";
 
 const EventLogMessage = UiSchema.TaggedEnum({

@@ -1,5 +1,5 @@
 import { IndexedState, RecipeId, RunId, StepId, Version } from "@aemeth/core";
-import { Route } from "@effect/ui";
+import { Route } from "effect/ui";
 import { Effect, Schema } from "effect";
 
 /**

@@ -1,6 +1,6 @@
 import { refusal } from "#domain/wording";
-import type { View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
 
 /** An address that is no route of the app. */
 export const NotFoundPage = <M, T extends View.Children<M>>(

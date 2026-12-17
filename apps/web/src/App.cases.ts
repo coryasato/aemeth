@@ -1,6 +1,6 @@
 import type { RunSummary } from "@aemeth/core";
-import { Router } from "@effect/ui";
-import { Case } from "@effect/ui/testing";
+import { Router } from "effect/ui";
+import { Case } from "effect/ui/testing";
 import { Layer } from "effect";
 import { App } from "./App";
 import { AppRoute } from "./routes";

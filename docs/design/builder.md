@@ -147,8 +147,8 @@ export type BuilderRefusal = typeof BuilderRefusal.Type
 
 ```ts
 import { BlockId, BlockSpec, Binding, Name, Recipe, RecipeId, StepId, validate, Version } from "@aemeth/core"
-import { Command, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { Context, Effect, Result, Schema } from "effect"
 import { BuilderRefusal, DraftSaved, Published, Revision } from "./api.ts"
 

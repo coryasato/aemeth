@@ -1,6 +1,6 @@
 import { Name, StepId } from "@aemeth/core";
-import { Router } from "@effect/ui";
-import { Story } from "@effect/ui/testing";
+import { Router } from "effect/ui";
+import { Story } from "effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { AppRoute } from "../routes";
