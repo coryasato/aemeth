@@ -28,7 +28,7 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 | `vitest` | 5.1.2 | Runs on Node, not on the Bun runtime |
 | `vite` | 8.4.6 | A dev dependency of `apps/web` since M3 Part C, which builds the UI with it. Since M3 Part D its dev server runs Effect UI's DevTools plugin; Vitest runs `apps/web` with a config of its own, without that plugin |
 | Helix Mono, IBM Plex Sans | Helix Mono at commit `3b8e6d6` of `helixdb/helix-mono`; IBM Plex Sans 2.0.0 of `@ibm/plex-sans` | Not dependencies: four WOFF2 files in `apps/web/src/styles/fonts`, regular and medium of each, with their SIL Open Font Licenses (M3 decision 17). Helix Mono's are the bytes the design board was drawn with |
-| `@stryker-mutator/core`, `@stryker-mutator/vitest-runner` | 10.3.0 | Needs the `tsconfigFile` workaround, an explicit `plugins` entry, and to run from the repository root, see [milestones/m0.md](milestones/m0.md) |
+| `@stryker-mutator/core`, `@stryker-mutator/vitest-runner` | 10.3.0 | Needs an explicit `plugins` entry and to run from the repository root, see [milestones/m0.md](milestones/m0.md) |
 | `knip` | 6.59.0 | Parses with oxc, independent of TypeScript |
 | `lefthook` | 2.3.3 | |
 | `@types/bun` | 1.5.0 | Types for the Claude Code hook in `.claude/hooks` and `scripts/`. Local runtime and CI are Bun 1.5.0 |
@@ -54,7 +54,7 @@ Verified on 2026-11-23 and re-checked in M1 Part A the same day, in M2 Part A on
 - **Alchemy's Cloudflare login is its own.** A profile in `~/.alchemy`, or `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` under `CI=true`. Wrangler's login is not used.
 - **`@effect/platform-cloudflare` is imported by module, never by its index,** in anything the stack loads. The index also loads `CloudflareTracer`, which imports `cloudflare:workers` and so fails wherever the stack is planned (Bun or Node). That tracer is loaded with a dynamic `import()` inside the deployed Worker.
 - **Alchemy's OAuth login cannot be made from a command without a terminal** (`NonInteractiveTerminal`), and `profile edit --add` refuses a provider that is already connected: use `--reconfigure`, in a real terminal. Access needs the Cloudflare One / Zero Trust scopes.
-- **TypeScript 7 does not have TypeScript 6's JS API.** 7.0 had none; 7.1 has a new one, under `typescript/sync` and `typescript/async`, and `typescript` itself exports only the version. A tool must support the new one. Stryker does since 10.2.0 (its tsconfig rewrite) and 10.3.0 (`@stryker-mutator/typescript-checker`); neither is used here yet, and the `tsconfigFile` workaround stays until its removal is tried.
+- **TypeScript 7 does not have TypeScript 6's JS API.** 7.0 had none; 7.1 has a new one, under `typescript/sync` and `typescript/async`, and `typescript` itself exports only the version. A tool must support the new one. Stryker needs none for its tsconfig rewrite since 10.2.0, which parses the files itself, so the `tsconfigFile` workaround of M0 is gone (2026-12-29). `@stryker-mutator/typescript-checker` supports TypeScript 7 since 10.3.0 and is not used here.
 
 ## Verified in M0 Part A (2026-11-23)
 
@@ -242,7 +242,7 @@ Run in this workspace.
 - **Every part of `bun run check` passed** (1,939 tests). `vite build` bundles 849 kB of JavaScript, 279 kB gzipped, against 844 and 277 on 2026-12-17.
 - **`bun run test:integration` passed** (16 tests, 721 s) on the first run, on a stage of its own.
 - **The full mutation run passed** (`bun run mutate --force`, which Stryker's and `@effect/vitest`'s moves call for): 5,498 mutants in about 15 minutes, a score of 96.08 (96.28 on covered code) against a break threshold of 80, and 96.12 on 2026-12-17. Stryker 10.2.0's new bitwise mutants match nothing in `packages/core`.
-- **Not tried:** Stryker 10.2.0 supports TypeScript 7 when it rewrites a tsconfig, so the `tsconfigFile` workaround may no longer be needed. It is still in place.
+- **The `tsconfigFile` workaround is removed.** Stryker 10.2.0 and later rewrite a tsconfig without TypeScript's API. Run from the repository root, no path in the 12 tsconfigs falls outside the sandbox, so the rewrite leaves the content of each as it was. A forced run without the option on five files of `packages/core` (295 mutants) gave every mutant the status it had in the full run above. Stryker's `--logLevel debug` crashes in the Vitest runner, which cannot print Vitest's config as JSON; that has nothing to do with the tsconfigs.
 
 ## Not yet verified
 
