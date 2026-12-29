@@ -1,6 +1,5 @@
 import type { RunEvent, StepId, ValidRecipe } from "@aemeth/core";
-import { inputsOf, namesOf, own, valuesOf } from "@aemeth/core";
-import { Name } from "@aemeth/core";
+import { inputsOf, Name, namesOf, own, valuesOf } from "@aemeth/core";
 import { Option, Schema } from "effect";
 
 // What an open gate asks a person to approve (M3 decision 8): one list for each output the

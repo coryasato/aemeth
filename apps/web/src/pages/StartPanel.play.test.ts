@@ -67,7 +67,7 @@ describe("the start panel", () => {
         const play = yield* HtmlPlay.make(App, props);
         const form = panel("Start a run of Restore drill of Aemeth's own index");
         yield* play.expect(form).toExist();
-        const inForm = (text: string) => Locator.inside(form, Locator.text(text));
+        const inForm = (text: string) => Locator.inside(form, Locator.text(text, { exact: false }));
         yield* play.expect(inForm("Aemeth · staging")).toBeAbsent();
 
         // The drill of staging's index, started on production: the board's "Aemeth's own
@@ -80,7 +80,10 @@ describe("the start panel", () => {
         const planMark = (stage: string) =>
           Locator.inside(
             form,
-            Locator.inside(Locator.className("planline"), Locator.text(`Aemeth · ${stage}`)),
+            Locator.inside(
+              Locator.className("planline"),
+              Locator.text(`Aemeth · ${stage}`, { exact: false }),
+            ),
           );
         yield* play.expect(planMark("staging")).toExist();
 
@@ -134,7 +137,7 @@ describe("the start panel", () => {
       assert.lengthOf(state.posted, 0);
 
       yield* play.type(field("production"), "6b1f-42");
-      yield* play.expect(Locator.text("An id has no spaces in it.")).toBeAbsent();
+      yield* play.expect(Locator.text("An id has no spaces in it.", { exact: false })).toBeAbsent();
       yield* play.click(button("Start the run"));
       // It lands on the new run, under "Runs", with the panel closed (design decision 83).
       yield* play.expect(form).toBeAbsent();
@@ -277,7 +280,9 @@ describe("the start panel", () => {
       yield* play.click(button("Start the run"));
       yield* play.expect(Locator.text("The engine takes alchemy.app here.")).toExist();
       yield* play.type(field("app"), "aemeth-2");
-      yield* play.expect(Locator.text("The engine takes alchemy.app here.")).toBeAbsent();
+      yield* play
+        .expect(Locator.text("The engine takes alchemy.app here.", { exact: false }))
+        .toBeAbsent();
 
       // Any other refusal is said under the form, and the form stays as it was.
       state.refuseWrites = {

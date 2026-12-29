@@ -13,14 +13,14 @@
     "@aemeth/recipes": "workspace:*",
     "@aemeth/web": "workspace:*",
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
-    "@effect/platform-bun": "4.2.1",
-    "@effect/platform-cloudflare": "4.2.1",
-    "@effect/platform-node": "4.2.1",
+    "@effect/platform-bun": "4.2.2",
+    "@effect/platform-cloudflare": "4.2.2",
+    "@effect/platform-node": "4.2.2",
     "alchemy": "2.0.0-beta.88",
-    "effect": "4.2.1"
+    "effect": "4.2.2"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261216.1",
-    "@effect/sql-sqlite-node": "4.2.1"
+    "@cloudflare/workers-types": "5.20261225.1",
+    "@effect/sql-sqlite-node": "4.2.2"
   }
 }

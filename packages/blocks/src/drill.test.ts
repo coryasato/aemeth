@@ -1,5 +1,6 @@
 import type { RunId } from "@aemeth/core";
 import {
+  archiveText,
   AttemptNumber,
   idempotencyKey,
   ItemIndex,
@@ -19,7 +20,6 @@ import type { Schema } from "effect";
 import { Context, Effect, Exit, Option } from "effect";
 import type { Block, BlockInputs, BlockOutputs, StepContext } from "./implement";
 import { Secrets } from "./implement";
-import { archiveText } from "@aemeth/core";
 import { drillBlocks, figuresOf, pageSize, sampleSize, temporaryName } from "./drill";
 import { D1Api, R2Api, RecordUnavailable, RunRecord } from "./services";
 import type { FakeD1 } from "./testing/fakeD1";

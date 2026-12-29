@@ -65,7 +65,7 @@ describe("RecipeEditor's view", () => {
           .toExist()
           .expect(Locator.inside(steps, within("If it fails: ends, failed, then Undo · Finally.")))
           .toHaveCount(5)
-          .expect(Locator.text("1 wiring problem · the checks have not run"))
+          .expect(Locator.text("1 wiring problem · the checks have not run", { exact: false }))
           .toExist()
           .expect(HtmlLocator.role("status", { name: "Draft" }))
           .toHaveText(/based on v3/u)

@@ -89,7 +89,9 @@ describe("the workbench's cases", () => {
       const preview = HtmlLocator.role("complementary", { name: "The selected run" });
       yield* play.expect(Locator.inside(preview, Locator.text("verify"))).toExist();
       yield* play
-        .expect(Locator.inside(preview, Locator.text(" failed: ChecksumMismatch.")))
+        .expect(
+          Locator.inside(preview, Locator.text(" failed: ChecksumMismatch.", { exact: false })),
+        )
         .toExist();
       yield* play.expect(Locator.inside(preview, Locator.text("undo export"))).toExist();
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),

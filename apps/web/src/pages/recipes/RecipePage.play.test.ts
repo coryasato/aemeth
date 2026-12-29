@@ -116,7 +116,9 @@ describe("a recipe's page, in the app", () => {
       // Choosing the path that is shown puts it away.
       yield* play.click(button("verify fails 3"));
       yield* play.expect(Locator.text("Choose a path to see where it leads.")).toExist();
-      yield* play.expect(Locator.inside(steps, Locator.text("not reached"))).toHaveCount(0);
+      yield* play
+        .expect(Locator.inside(steps, Locator.text("not reached", { exact: false })))
+        .toHaveCount(0);
     }).pipe(Effect.scoped, Effect.provide(appAt("/recipes/restore-drill"))),
   );
 

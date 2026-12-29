@@ -221,7 +221,7 @@ describe("the editor, in the app", () => {
       yield* play.click(Locator.inside(picker, button(/^archive · cloudflare\.r2\.bucket/u)));
       yield* play.expect(picker).toBeAbsent();
       yield* play.expect(Locator.inside(editor, button("archive: archive"))).toExist();
-      yield* play.expect(Locator.text("5 checks hold")).toExist();
+      yield* play.expect(Locator.text("5 checks hold", { exact: false })).toExist();
 
       // A step's id that another step has stays the field's, with what is wrong.
       const id = Locator.inside(editor, HtmlLocator.role("textbox", { name: "Step id" }));

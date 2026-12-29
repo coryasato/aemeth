@@ -64,10 +64,9 @@ const effectWords = {
 
 /** What a run newly does, in a few words: "reads archive", "creates a cloudflare.d1.database". */
 export const touchWords = (touch: RunTouch): string =>
-  `${effectWords[touch.effect]} ${Option.match(touch.input, {
-    onNone: () => typeWords({ _tag: "Resource", kind: touch.kind }),
-    onSome: (input) => input,
-  })}`;
+  `${effectWords[touch.effect]} ${Option.getOrElse(touch.input, () =>
+    typeWords({ _tag: "Resource", kind: touch.kind }),
+  )}`;
 
 /** Where a step added to the draft is, in a few words: "after verify", "first in Finally". */
 const placeOf = (draft: Recipe, step: StepId): string => {

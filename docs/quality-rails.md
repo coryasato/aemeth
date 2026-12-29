@@ -121,7 +121,7 @@ These were inferred from the rule list on 2026-11-23, then run against Effect-st
 | `unicorn/consistent-function-scoping` | Style only | Off for `**/*.test.ts` since M1 Part C: it fired on every helper kept inside its `describe`. On elsewhere |
 | `unicorn/prefer-top-level-await` | Style only; Effect programs are run through a runtime | Adjust if noisy |
 | `typescript/array-type` (forces `Array<T>`) | Style only | Keep unless it clashes with generated code |
-| `no-console` | Applies everywhere, including scripts | Keep. Use Effect's logger |
+| `no-console` | Applies everywhere, including scripts | Keep. Use Effect's logger. Set in `oxlint.config.ts` since the preset turned it off in 0.4.0 |
 | React and `jsx-a11y` rules (about 40) | Do not apply to Effect UI, which has no JSX | Leave on; they should never fire |
 
 `reportUnusedDisableDirectives` is an error in this preset, so every disable comment must still be needed.

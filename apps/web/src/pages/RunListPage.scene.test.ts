@@ -82,7 +82,7 @@ describe("RunListPage's view", () => {
         .loaded("me", me)
         .expect(Locator.inside(needsYou, Locator.text("7 more are waiting for approval")))
         .toExist()
-        .expect(Locator.inside(needsYou, Locator.text("Open")))
+        .expect(Locator.inside(needsYou, Locator.text("Open", { exact: false })))
         .toExist()
         .click(HtmlLocator.role("button", { name: "Show all 12" }))
         .expect(Locator.inside(needsYou, Locator.text("Showing all 12")))
@@ -105,7 +105,7 @@ describe("RunListPage's view", () => {
         .toExist()
         .expect(Locator.text("06:05 to 14:05"))
         .toExist()
-        .expect(Locator.text("…own010"))
+        .expect(Locator.text("…own010", { exact: false }))
         .toBeAbsent()
         .click(HtmlLocator.role("button", { name: "show 3" }))
         .expect(Locator.text("…own010"))
@@ -192,14 +192,14 @@ describe("RunListPage's keys and searches", () => {
       s.keydown(rows, " ")
         .loaded("events", failedLog)
         .loaded("recipe", drill)
-        .expect(Locator.text(" failed: ChecksumMismatch."))
+        .expect(Locator.text(" failed: ChecksumMismatch.", { exact: false }))
         .toExist()
         .props({
           route: AppRoute.Runs({ search: { run: other.runId } }),
           timeZone: "UTC",
           theme: "System" as const,
         })
-        .expect(Locator.text(" failed: ChecksumMismatch."))
+        .expect(Locator.text(" failed: ChecksumMismatch.", { exact: false }))
         .toBeAbsent()
         .expect(Locator.text("Reading the run's log…"))
         .toExist()
@@ -241,7 +241,7 @@ describe("RunListPage's keys and searches", () => {
         .toExist()
         .expect(Locator.inside(preview, Locator.text("○ read · only read")))
         .toExist()
-        .expect(Locator.inside(preview, Locator.text("Aemeth · staging")))
+        .expect(Locator.inside(preview, Locator.text("Aemeth · staging", { exact: false })))
         .toBeAbsent();
     }),
   );
@@ -260,7 +260,8 @@ describe("RunListPage's keys and searches", () => {
         initialPreview: true,
       });
       const preview = HtmlLocator.role("complementary", { name: "The selected run" });
-      const mark = (stage: string) => Locator.inside(preview, Locator.text(`Aemeth · ${stage}`));
+      const mark = (stage: string) =>
+        Locator.inside(preview, Locator.text(`Aemeth · ${stage}`, { exact: false }));
       s.loaded("attention", { runs: [], more: false, at: now })
         .loaded("runs", [{ runs: [summary], next: null, at: now }])
         .loaded("counts", { counts })
@@ -274,7 +275,7 @@ describe("RunListPage's keys and searches", () => {
         .toExist()
         .expect(mark("production"))
         .toBeAbsent()
-        .expect(Locator.inside(preview, Locator.text(ownNotKnownWords)))
+        .expect(Locator.inside(preview, Locator.text(ownNotKnownWords, { exact: false })))
         .toBeAbsent();
     }),
   );
@@ -306,7 +307,7 @@ describe("RunListPage's keys and searches", () => {
           .toExist()
           .expect(Locator.inside(preview, Locator.text(ownNotKnownWords)))
           .toExist()
-          .expect(Locator.inside(preview, Locator.text("Aemeth · staging")))
+          .expect(Locator.inside(preview, Locator.text("Aemeth · staging", { exact: false })))
           .toBeAbsent();
       }),
   );

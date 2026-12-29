@@ -109,7 +109,7 @@ describe("RecipeEditor's path chooser and values lane", () => {
       const s = yield* HtmlScene.make(RecipeEditorNoDeps, propsOf(drillHolding()));
       s.expect(button("Failure paths"))
         .toHaveAttribute("aria-pressed", "true")
-        .expect(Locator.text("gives"))
+        .expect(Locator.text("gives", { exact: false }))
         .toBeAbsent();
     }),
   );

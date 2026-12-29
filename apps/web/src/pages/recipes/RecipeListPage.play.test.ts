@@ -61,10 +61,16 @@ describe("the recipe list, in the app", () => {
         }
         assert.strictEqual(history.current().url, "/recipes?recipe=restore-drill");
         yield* play.press(" ");
-        yield* play.expect(Locator.inside(preview, Locator.text("Restore drill"))).toExist();
+        yield* play
+          .expect(Locator.inside(preview, Locator.text("Restore drill", { exact: false })))
+          .toExist();
         yield* play.expect(Locator.inside(preview, Locator.text("Last 3 runs"))).toExist();
-        yield* play.expect(Locator.inside(preview, Locator.text("destroyTemp"))).toExist();
-        yield* play.expect(Locator.inside(preview, Locator.text("○ read production"))).toExist();
+        yield* play
+          .expect(Locator.inside(preview, Locator.text("destroyTemp", { exact: false })))
+          .toExist();
+        yield* play
+          .expect(Locator.inside(preview, Locator.text("○ read production", { exact: false })))
+          .toExist();
         yield* play
           .expect(Locator.inside(preview, Locator.text("Checks · 5 hold on every path")))
           .toExist();

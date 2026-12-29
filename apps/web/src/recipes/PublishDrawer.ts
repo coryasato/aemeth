@@ -7,9 +7,8 @@ import { wordsOf } from "#domain/wording";
 import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Effect } from "effect";
-import type { Finish } from "./editorModel";
+import type { Finish, RecipeEditorMessage } from "./editorModel";
 import { RecipeEditorMessage as Message } from "./editorModel";
-import type { RecipeEditorMessage } from "./editorModel";
 
 type H = Html.H<RecipeEditorMessage>;
 

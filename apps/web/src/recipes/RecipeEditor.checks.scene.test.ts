@@ -109,7 +109,7 @@ describe("RecipeEditor's checks", () => {
           .toHaveCount(2)
           // Nothing is lit until a path is asked for; the chooser is not there, since the
           // draft does not hold.
-          .expect(Locator.text("Showing a failing path"))
+          .expect(Locator.text("Showing a failing path", { exact: false }))
           .toBeAbsent()
           .expect(HtmlLocator.role("group", { name: "Path" }))
           .toBeAbsent()
@@ -123,7 +123,7 @@ describe("RecipeEditor's checks", () => {
           .expect(onCards("not reached"))
           .toExist()
           .click(button("Stop showing"))
-          .expect(Locator.text("Showing a failing path"))
+          .expect(Locator.text("Showing a failing path", { exact: false }))
           .toBeAbsent();
       }),
   );

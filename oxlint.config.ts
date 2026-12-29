@@ -21,6 +21,8 @@ export default defineConfig({
     // `Schema.isPattern` reaches the generated JSON Schema only if the RegExp has the `u` flag;
     // without it the constraint is silently dropped (M1 Part A findings).
     "require-unicode-regexp": "error",
+    // The preset turned this off in 0.4.0. Kept on: code logs through Effect's logger.
+    "no-console": "error",
   },
   overrides: [
     {

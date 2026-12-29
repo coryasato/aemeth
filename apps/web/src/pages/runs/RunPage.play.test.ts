@@ -73,7 +73,9 @@ describe("a run's page, in the app", () => {
         .expect(Locator.inside(plan, Locator.text("destroy each of approve.approvedStacks")))
         .toExist();
       yield* play.expect(Locator.inside(plan, Locator.text("record the run, in Aemeth"))).toExist();
-      yield* play.expect(Locator.inside(plan, Locator.text("read app"))).toBeAbsent();
+      yield* play
+        .expect(Locator.inside(plan, Locator.text("read app", { exact: false })))
+        .toBeAbsent();
       yield* play.click(button("Hide plan"));
       yield* play.expect(plan).toBeAbsent();
       assert.lengthOf(state.posted, 0);
@@ -228,7 +230,7 @@ describe("a run's page, in the app", () => {
       yield* play.click(button("Cancel run"));
       const dialog = HtmlLocator.role("alertdialog", { name: "Cancel this run?" });
       yield* play
-        .expect(Locator.inside(dialog, Locator.text("In Finally, ")))
+        .expect(Locator.inside(dialog, Locator.text("In Finally, ", { exact: false })))
         .toHaveText("In Finally, destroyTemp and record still run.");
       // The way back is the one the dialog focuses when it opens.
       yield* play.expect(button("Keep running")).toHaveAttribute("autofocus");
@@ -251,7 +253,7 @@ describe("a run's page, in the app", () => {
         yield* TestClock.setTime(now);
         const play = yield* HtmlPlay.make(App, props);
         yield* play.expect(HtmlLocator.role("alert")).toExist();
-        yield* play.expect(Locator.text("database-")).toBeAbsent();
+        yield* play.expect(Locator.text("database-", { exact: false })).toBeAbsent();
         assert.strictEqual(play.root.head().title, "(1) Restore drill · run a77ent · Aemeth");
         yield* play.click(button("Acknowledge"));
         // The run's button and the dialog's share a name: the one that confirms is the dialog's.
@@ -268,7 +270,7 @@ describe("a run's page, in the app", () => {
         );
         yield* play.click(confirm);
         yield* play.expect(button("Acknowledge")).toBeAbsent();
-        yield* play.expect(Locator.text('"Deleted it by hand."')).toExist();
+        yield* play.expect(Locator.text('"Deleted it by hand."', { exact: false })).toExist();
         assert.deepStrictEqual(state.posted, [
           { path: `/api/runs/${run.runId}/acknowledge`, body: { note: "Deleted it by hand." } },
         ]);
@@ -368,7 +370,9 @@ describe("a run's page, in the app", () => {
         yield* play.expect(HtmlLocator.role("complementary", { name: "Step shift50" })).toExist();
         yield* play.click(button(/undo shift50/u));
         const undo = HtmlLocator.role("complementary", { name: "Step undo shift50" });
-        yield* play.expect(Locator.inside(undo, Locator.text("workers.rollBack"))).toExist();
+        yield* play
+          .expect(Locator.inside(undo, Locator.text("workers.rollBack", { exact: false })))
+          .toExist();
         // An undo's event in the log selects the undo, not the step it undoes.
         yield* play.click(HtmlLocator.role("tab", { name: "Event log" }));
         yield* play.click(button(/UndoStarted/u));
@@ -395,11 +399,13 @@ describe("a run's page, in the app", () => {
         // The gate, what was checked and the open dialog are all still there.
         yield* play.expect(dialog).toExist();
         yield* play.expect(Locator.text("stacks · 1 of 5 checked")).toExist();
-        yield* play.expect(Locator.text("What is shown is the run as it was last read.")).toExist();
+        yield* play
+          .expect(Locator.text("What is shown is the run as it was last read.", { exact: false }))
+          .toExist();
         state.refuse = null;
         yield* TestClock.adjust("2 seconds");
         yield* play
-          .expect(Locator.text("What is shown is the run as it was last read."))
+          .expect(Locator.text("What is shown is the run as it was last read.", { exact: false }))
           .toBeAbsent();
         yield* play.expect(dialog).toExist();
       }).pipe(Effect.scoped, Effect.provide(appAt(run.runId, state)));

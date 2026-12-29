@@ -55,7 +55,7 @@ describe("App", () => {
     return Effect.gen(function* () {
       yield* TestClock.setTime(now);
       const play = yield* HtmlPlay.make(App, props);
-      yield* play.expect(Locator.text("…ne9run")).toBeAbsent();
+      yield* play.expect(Locator.text("…ne9run", { exact: false })).toBeAbsent();
       state.runs.unshift(run("restore-drill", now + 1000, bot, { state: "Running" }, "ne9run"));
       yield* TestClock.adjust("5 seconds");
       yield* play.expect(Locator.text("…ne9run")).toExist();

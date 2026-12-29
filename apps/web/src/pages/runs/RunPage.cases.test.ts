@@ -66,11 +66,13 @@ describe("a run's page, in each state", () => {
       yield* TestClock.setTime(now);
       const taken = yield* HtmlPlay.fromCase(need(cases.acknowledged));
       yield* taken.expect(says("acknowledged")).toExist();
-      yield* taken.expect(Locator.text("Deleted the database by hand.")).toExist();
+      yield* taken
+        .expect(Locator.text("Deleted the database by hand.", { exact: false }))
+        .toExist();
       yield* taken.expect(HtmlLocator.role("button", { name: "Acknowledge" })).toBeAbsent();
       const items = yield* HtmlPlay.fromCase(need(cases.overManyItems));
       yield* items.expect(Locator.text("1 of 5")).toExist();
-      yield* items.expect(Locator.text("1 not started")).toExist();
+      yield* items.expect(Locator.text("1 not started", { exact: false })).toExist();
       const handling = yield* HtmlPlay.fromCase(need(cases.handlingAFailure));
       yield* handling.expect(says("handling a failure")).toExist();
       yield* handling.expect(HtmlLocator.role("button", { name: "Cancel run" })).toBeAbsent();
@@ -80,7 +82,7 @@ describe("a run's page, in each state", () => {
       yield* log.expect(Locator.text("RunSucceeded")).toExist();
       const resources = yield* HtmlPlay.fromCase(need(cases.byItsResources));
       yield* resources.expect(Locator.text("may still exist")).toExist();
-      yield* resources.expect(Locator.text("Aemeth · staging")).toBeAbsent();
+      yield* resources.expect(Locator.text("Aemeth · staging", { exact: false })).toBeAbsent();
       // The drill of staging's index, run by production: its inputs carry the mark.
       const own = yield* HtmlPlay.fromCase(need(cases.ofAemethsOwn));
       yield* own

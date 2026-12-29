@@ -78,11 +78,13 @@ describe("EventLog", () => {
       const s = yield* HtmlScene.make(EventLogNoDeps, propsOf(over, false));
       const failures = filterEvents(over.events, { ...noFilter, kind: "Failures" });
       s.change(HtmlLocator.role("combobox", { name: "Show every event, or failures" }), "Failures")
-        .expect(Locator.text(`${failures.length} of ${over.events.length} events`))
+        .expect(
+          Locator.text(`${failures.length} of ${over.events.length} events`, { exact: false }),
+        )
         .toExist()
         .expect(Locator.text("StepFailed"))
         .toExist()
-        .expect(Locator.text("RunStarted"))
+        .expect(Locator.text("RunStarted", { exact: false }))
         .toBeAbsent()
         .change(HtmlLocator.role("combobox", { name: "Show every event, or failures" }), "All")
         .type(HtmlLocator.role("searchbox", { name: "Find in the log" }), "no such thing")
@@ -97,7 +99,7 @@ describe("EventLog", () => {
       Effect.gen(function* () {
         const s = yield* HtmlScene.make(EventLogNoDeps, propsOf(over, false));
         s.click(HtmlLocator.role("button", { name: "Event 0 as JSON" }))
-          .expect(Locator.text('"_tag": "RunStarted"'))
+          .expect(Locator.text('"_tag": "RunStarted"', { exact: false }))
           .toExist()
           .click(HtmlLocator.role("button", { name: /^1\b/u }))
           .emitted(EventLogEvents.Picked({ seq: 1 }))

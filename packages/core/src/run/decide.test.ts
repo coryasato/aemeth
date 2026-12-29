@@ -4,6 +4,7 @@ import { decide, maxSideBySide } from "../index";
 import type { Parts } from "../testing/build";
 import {
   chain,
+  database,
   each,
   edge,
   failed,
@@ -14,7 +15,6 @@ import {
   step,
   succeeded,
 } from "../testing/build";
-import { database } from "../testing/build";
 import {
   approved,
   cancelRequested,
